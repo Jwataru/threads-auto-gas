@@ -21,7 +21,7 @@
  */
 
 var LOADER_VERSION = '1.0.0';
-var LOADER_DEFAULT_BASE_URL = 'https://raw.githubusercontent.com/YOUR_GITHUB_USER/YOUR_REPO/main/core/';
+var LOADER_DEFAULT_BASE_URL = 'https://raw.githubusercontent.com/Jwataru/threads-auto-gas/main/core/';
 var LOADER_CACHE_MINUTES_DEFAULT = 360;
 var LOADER_CHUNK_SIZE = 8000; // Script Properties は 1 値 9KB まで
 var LOADER_MAX_B64 = 220000; // 旧世代と新世代が同時に載る間も、合計 500KB に収める
