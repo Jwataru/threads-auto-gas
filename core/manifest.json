@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "coreVersion": "1.2.0",
+  "schemaVersion": 2,
+  "loaderMin": "1.0.0",
+  "hash": "74214eb4ca39b7d1a52dd26f872f788ed7231559aa4f33dcb770e0d90a99eade",
+  "files": [
+    {
+      "name": "Version.gs",
+      "bytes": 2469,
+      "sha256": "17a7c2a537b18dba52fc3cbf59c69e824b67c4a688e829f45e37ba28214e46a7"
+    },
+    {
+      "name": "Entry.gs",
+      "bytes": 2411,
+      "sha256": "4eef58ae36c829b00b86bdfedf02ffb1ed44f466aeb71678c18e9180a500635e"
+    },
+    {
+      "name": "Config.gs",
+      "bytes": 26804,
+      "sha256": "7f1a4d57ea7782ebac3027a15d537767e158d64c65751a2e4c8c11b5e0f26803"
+    },
+    {
+      "name": "Utils.gs",
+      "bytes": 8028,
+      "sha256": "5365ee5acc7a1521c1daf580acf2084e02386351d383085b5a6a2bcc1620bc3b"
+    },
+    {
+      "name": "Http.gs",
+      "bytes": 5573,
+      "sha256": "255e747c2b77451dfa755c2fdbf38c37d4403ef40a7e1f9e495e69847c402e84"
+    },
+    {
+      "name": "Sheets.gs",
+      "bytes": 34190,
+      "sha256": "41a2d2bc5aa61f0df22c5d660d48ea860242c453e55d5c04d0b015a28e8c1a66"
+    },
+    {
+      "name": "Prompts.gs",
+      "bytes": 60391,
+      "sha256": "e973fd1942215c1e5f8ea387831e084993d1e5613bdb8e326c31a25a38ffdb1d"
+    },
+    {
+      "name": "Products.gs",
+      "bytes": 19128,
+      "sha256": "369c50b202141ffd6c9097c89d0c032b63b59c933f358761661ed0ec64ad560a"
+    },
+    {
+      "name": "History.gs",
+      "bytes": 14824,
+      "sha256": "f0dd45a991fb84dfce3f09819d9304a4a3f0f60bd6580a1fb928398e7ea4bd4a"
+    },
+    {
+      "name": "Endings.gs",
+      "bytes": 14736,
+      "sha256": "2cde62909d709673fc64c43d0213e9b0f3d8787e3703b1ec35a351b37eee4cb5"
+    },
+    {
+      "name": "Generator.gs",
+      "bytes": 40934,
+      "sha256": "b4dc4d8df91f9d597b87debbbea1e6a8750612b7c2f270492ae0dbeeddc8f93f"
+    },
+    {
+      "name": "Poster.gs",
+      "bytes": 28403,
+      "sha256": "ddf824691603001b2bdfec769d4231c8ca2b0aae776c83e52698cf4ac2705954"
+    },
+    {
+      "name": "Main.gs",
+      "bytes": 14751,
+      "sha256": "d6d90907072994a1a75e02f65f8b59bd46daf659f9b3589ee7bf49d2cf3fc785"
+    },
+    {
+      "name": "Menu.gs",
+      "bytes": 22854,
+      "sha256": "6e704a80e63746c4a2ec0363331d9fcd5fcb7f96b9453c18f1093433fa2a6e87"
+    }
+  ]
+}

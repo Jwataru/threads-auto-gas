@@ -1,0 +1,16 @@
+# push のたびに、manifest の更新漏れ・テスト・公開前チェックを自動で確認する（赤くなったら本体は壊れている/更新漏れ）
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tools/gen_manifest.js --check
+      - run: node dev/test_with_mocks.js
+      - run: node tools/precheck_public.js
