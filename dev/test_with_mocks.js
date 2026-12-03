@@ -200,9 +200,9 @@ console.log('== endings / upgrade from v1 sheet');
     // 履歴が空でもエラーにならない
     assert(run('chooseEnding_([]).id'));
     // 乱数で十分回して、割り切りの割合が均等(1/6)より低い
-    let relax = 0; const N = 600;
-    for (let i = 0; i < N; i++) if (run('chooseEnding_([], function(){ return ' + Math.random() + '; }).id') === 'relax') relax++;
-    assert(relax / N < 0.12, 'relax share ' + relax / N);
+    let relax = 0; const N = 600; // 乱数を使わず、0〜1 を等間隔に並べて確率を数える（確率 0.5/5.5≒9% になるはず）
+    for (let i = 0; i < N; i++) if (run('chooseEnding_([], function(){ return ' + (i + 0.5) / N + '; }).id') === 'relax') relax++;
+    assert(relax / N < 0.12 && relax / N > 0.05, 'relax share ' + relax / N);
   });
 
   t('ENDING_ENABLED=FALSE disables designation', () => { setSetting('ENDING_ENABLED', false); assert.strictEqual(run('chooseEnding_([])'), null); setSetting('ENDING_ENABLED', true); });
@@ -221,12 +221,16 @@ console.log('== endings / upgrade from v1 sheet');
   });
 
   t('non-designated relax phrase triggers a retry and is not posted', () => {
+    setSetting('ENDING_TYPES_ENABLED', 'rule,growth,warm,next,cute'); // relax を除外 → 指定は必ず relax 以外（乱数に依存しない）
     seen.misbehaveOnce = true; seen.misbehaved = false;
-    const before = env.fetchLog.filter(f => f.url.includes('anthropic') && /submit_tweet/.test(f.params.payload || '')).length;
+    const countCalls = () => env.fetchLog.filter(f => f.url.includes('anthropic') && /submit_tweet/.test(f.params.payload || '')).length;
+    const before = countCalls();
     const r = run('testPostEmpathy()');
-    const after = env.fetchLog.filter(f => f.url.includes('anthropic') && /submit_tweet/.test(f.params.payload || '')).length;
-    assert(seen.misbehaved, 'misbehave path must be exercised'); { assert(after - before >= 2, 'expected retry'); assert(!/まあいっか/.test(r.text) || /割り切り/.test(JSON.stringify(H().slice(-1)))); }
+    assert(seen.misbehaved, 'misbehave path must be exercised');
+    assert(countCalls() - before >= 2, 'expected a retry');
+    assert(!/まあいっか/.test(r.text), 'relax phrase must not be posted: ' + r.text);
     seen.misbehaveOnce = false;
+    setSetting('ENDING_TYPES_ENABLED', 'relax,rule,growth,warm,next,cute');
   });
 
   t('upgrade from a v1 sheet: old rows survive, blanks do not break anything', () => {
