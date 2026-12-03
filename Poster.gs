@@ -197,6 +197,10 @@ function postSingle_(kind, opts) {
   var picked = pickThemeAvoidingRecent_(isQuestion ? settings.questionThemes : settings.empathyThemes, history, kind, windowSize);
   var theme = picked.theme;
   var scenes = recentScenes_(history, kind, getSetting_('RECENT_OPENERS_COUNT'));
+  // オチの型（共感のみ。問いかけは最後が質問で終わるので対象外）
+  var ending = isQuestion ? null : chooseEnding_(history);
+  var endingBlock = buildEndingPromptBlock_(ending, history);
+  if (ending) logInfo_('オチの型: ' + ending.label + '（直近: ' + (ending.recent.map(endingLabel_).join(' → ') || 'なし') + '）');
   logInfo_(
     (isQuestion ? '話題: ' : 'テーマ: ') + theme + '（直近' + windowSize + '回で未使用 ' + picked.unusedCount + '件から選択' +
       (picked.fallback ? '。全て直近で使用済みのため、最も古く使ったものから選択' : '') + '）'
@@ -220,8 +224,8 @@ function postSingle_(kind, opts) {
             system: buildEmpathySystemPrompt_({ persona: settings.personaSummary, examples: settings.empathyExamples }),
             tool: EMPATHY_TWEET_TOOL,
             maxTokens: INTERNAL.CLAUDE_MAX_TOKENS_EMPATHY,
-            buildUser: function (issues) { return buildEmpathyUserPrompt_(theme, issues, scenes); },
-            validate: validateTweet_,
+            buildUser: function (issues) { return buildEmpathyUserPrompt_(theme, issues, scenes, endingBlock); },
+            validate: function (t) { return withEndingCheck_(validateTweet_(t), t, ending); },
           }
     );
   } catch (e) {
@@ -234,7 +238,7 @@ function postSingle_(kind, opts) {
 
   var rec = {
     kind: kind, theme: theme, runBy: runBy, scene: post.scene, pattern: post.pattern, parentText: text,
-    textSource: 'ai', model: getSetting_('CLAUDE_MODEL'), postedAtMs: Date.now(),
+    endingType: ending ? ending.id : '', textSource: 'ai', model: getSetting_('CLAUDE_MODEL'), postedAtMs: Date.now(),
   };
   if (dryRun) {
     logInfo_('プレビューのため、Threadsへは投稿していません');
@@ -358,7 +362,7 @@ function validateCopy_(copy, product, recentOpeners) {
   return { hard: hard, soft: soft };
 }
 
-function generateCopy_(settings, product, recentOpeners, scenes) {
+function generateCopy_(settings, product, recentOpeners, scenes, ending, endingBlock) {
   var maxAttempts = getSetting_('AI_MAX_ATTEMPTS');
   var system = buildProductSystemPrompt_({
     persona: settings.personaSummary,
@@ -372,12 +376,13 @@ function generateCopy_(settings, product, recentOpeners, scenes) {
       var res = callClaude_({
         label: 'Claude 文面生成',
         system: system,
-        user: buildProductUserPrompt_(product, issues, recentOpeners, scenes),
+        user: buildProductUserPrompt_(product, issues, recentOpeners, scenes, endingBlock),
         tool: getProductCopyTool_(),
         maxTokens: INTERNAL.CLAUDE_MAX_TOKENS_PRODUCT,
       });
       var copy = normalizeCopy_(res.input);
       var v = validateCopy_(copy, product, recentOpeners);
+      v = withEndingCheck_(v, copy.parentText, ending);
       if (!v.hard.length && !v.soft.length) return copy;
       if (!v.hard.length) {
         lastSoft = copy;
@@ -436,6 +441,7 @@ function postProduct_(opts) {
   var baseRec = { kind: 'product', runBy: runBy, source: source };
   var picked;
   var copy;
+  var ending = null;
   var textSource = 'ai';
   try {
     picked = pickProduct_(provider, act.active, settings.searchQueries, gate, avoidKeys, opts.overrides);
@@ -451,13 +457,16 @@ function postProduct_(opts) {
       .map(function (h) { return String(h.replyText || '').split('\n')[0].trim(); })
       .filter(Boolean);
     var scenes = recentScenes_(allHistory, 'product', getSetting_('RECENT_OPENERS_COUNT'));
+    ending = chooseEnding_(allHistory);
+    if (ending) logInfo_('オチの型: ' + ending.label + '（直近: ' + (ending.recent.map(endingLabel_).join(' → ') || 'なし') + '）');
     try {
-      copy = generateCopy_(settings, product, recentOpeners, scenes);
+      copy = generateCopy_(settings, product, recentOpeners, scenes, ending, buildEndingPromptBlock_(ending, allHistory));
     } catch (e) {
       if (!getSetting_('USE_FALLBACK_ON_AI_ERROR')) throw e;
       logWarn_('⚠ AI生成に失敗したため、「例文」シートの商品例文で代用します: ' + e.message);
       copy = buildFallbackCopy_(settings);
       textSource = 'fallback';
+      ending = null; // 例文での代用はオチを指定していない
     }
   } catch (e) {
     if (dryRun) throw e;
@@ -472,7 +481,7 @@ function postProduct_(opts) {
   var rec = {
     kind: 'product', runBy: runBy, source: source, key: prod.key, aliasKeys: prod.aliasKeys, title: prod.title, price: prod.price,
     affiliateUrl: prod.affiliateUrl, theme: picked.search ? picked.search.query : '', scene: copy.scene, stance: copy.stance,
-    pattern: copy.pattern, parentText: copy.parentText, replyText: copy.replyText, textSource: textSource,
+    pattern: copy.pattern, parentText: copy.parentText, replyText: copy.replyText, endingType: ending ? ending.id : '', textSource: textSource,
     model: getSetting_('CLAUDE_MODEL'), relevanceReason: picked.relevanceReason || '', search: picked.search, postedAtMs: Date.now(),
   };
   if (dryRun) {

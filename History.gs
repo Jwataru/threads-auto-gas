@@ -56,6 +56,8 @@ function rowToRecord_(r) {
     aliasKeys: splitList_(r['補助キー']),
     affiliateUrl: trimStr_(r['アフィリエイトURL']),
     search: parseJsonSafe_(r['検索条件']),
+    endingType: endingIdFromLabel_(r['オチの型']), // 空欄・不明な表記は ''（本文から推定して使う）
+    endingOrigin: trimStr_(r['オチ型の由来']),
     _row: r._row,
   };
 }
@@ -99,6 +101,9 @@ function recordToRow_(rec) {
     '文面生成元': rec.textSource || '',
     'モデル': rec.model || '',
     '備考': rec.note || '',
+    'オチの型': rec.endingType ? endingLabel_(rec.endingType) : '',
+    'オチ型の由来': rec.endingType ? '指定' : '',
+    'ツールver': TOOL_VERSION,
   };
 }
 

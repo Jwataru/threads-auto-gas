@@ -565,7 +565,8 @@ function buildProductSystemPrompt_(o) {
     '  - considering の例: 「候補にしてるのがこれ👇」「探してて見つけたのがこれ👇」\n' +
     '- パンフレット的な商品説明・スペック説明は禁止（商品名と書影はリンクのカードに自動で出るので書かない）\n' +
     '- 商品名・URLは書かない（コメントのあとに空行を入れて、URLと注記をシステム側が付ける）\n\n' +
-    '【良い出力の例】（この温度感・改行リズム・スタンスの一貫性を真似する。文面そのものや題材はコピーしない）\n\n' +
+    ENDING_SYSTEM_NOTE + '\n\n' +
+    '【良い出力の例】（この温度感・改行リズム・スタンスの一貫性を真似する。文面そのものや題材、例の締め方はコピーしない）\n\n' +
     renderExamples_(o.examples, { claimOwnExperience: claim, label: '「例文」シートの商品例文' }) + '\n\n' +
     '【出力形式】\n' +
     'submit_post ツールで提出する。ツールが使えない場合は、次のJSONのみを出力する。改行は文字列内の\\n で表す。\n' +
@@ -573,7 +574,7 @@ function buildProductSystemPrompt_(o) {
   );
 }
 
-function buildProductUserPrompt_(product, issues, recentOpeners, recentScenes) {
+function buildProductUserPrompt_(product, issues, recentOpeners, recentScenes, endingBlock) {
   var caption = String(product.caption || '').replace(/\s+/g, ' ').slice(0, INTERNAL.PRODUCT_CAPTION_MAX_CHARS);
   var lines = [
     '【商品（内容・テーマの把握用。親投稿には商品名を出さない）】',
@@ -581,6 +582,7 @@ function buildProductUserPrompt_(product, issues, recentOpeners, recentScenes) {
     product.author ? '著者・アーティスト等: ' + product.author : null,
     caption ? '商品説明: ' + caption : '商品説明: （なし。タイトルから分かる範囲だけで書く）',
   ].filter(function (l) { return l !== null; });
+  if (endingBlock) lines.push('', endingBlock);
   if (recentOpeners && recentOpeners.length) {
     lines.push('', '【子投稿の書き出し：最近使ったものは避ける】');
     recentOpeners.forEach(function (o) { lines.push('- ' + o); });
@@ -595,6 +597,13 @@ function buildProductUserPrompt_(product, issues, recentOpeners, recentScenes) {
   }
   return lines.join('\n');
 }
+
+// 共感・商品あり共通: 締め方（オチ）の偏りを防ぐための注意。具体的な型の指定はユーザーメッセージ側（Endings.gs）
+var ENDING_SYSTEM_NOTE =
+  '【締め方（オチ）について】\n' +
+  '- 毎回「まあいっか」「完璧じゃなくていい」「神経質にならなくていい」のような割り切り・気楽な締めに逃げない。締め方は、ユーザーメッセージで指定される「オチの型」に従う\n' +
+  '- 型の種類: 割り切り・気楽／ちょっとした工夫・ルール化／意外な気づき・成長実感／ほっこり・救われる／次の行動への切り替え／クスッと笑い・愛おしさ。指定が無いときは、直近と違う型を選ぶ\n' +
+  '- 指定の型で締めるために、最後の1〜2文の展開を変える。前半の悩み・場面の描き方は変えなくてよい';
 
 // =====================================================================
 // 6. プロンプト：共感つぶやき
@@ -615,9 +624,10 @@ function buildEmpathySystemPrompt_(o) {
     '- ' + L.targetMin + '〜' + L.targetMax + '文字程度（空行は数えない）\n' +
     '- 意味のまとまりごとに空行（改行2つ）を' + L.blankLinesMin + '〜' + L.blankLinesMax + '箇所入れて、スマホで読みやすくする\n' +
     '- 暗く重たいだけの終わり方は禁止。次のパターンA・Bのどちらか（テーマに合うほう）で書く\n' +
-    '  - パターンA（悩み・課題→ちょっとした救い・工夫）: あるあるの悩みから入り、後半で「こうしたら少し楽だった」「まあいっか」と前向きに着地させる\n' +
+    '  - パターンA（悩み・課題→ちょっとした救い・工夫）: あるあるの悩みから入り、後半で前向きに着地させる（着地のしかたは、ユーザーメッセージで「オチの型」が指定されていればそれに従う。指定が無いときも「まあいっか」「完璧じゃなくていい」系の割り切りばかりにしない）\n' +
     '  - パターンB（前向きな出来事・ちょっとした喜びや気づき）: 日常のちょっといい瞬間・小さな達成・うれしい発見など、前向きな気持ちになれるエピソードを書く\n\n' +
-    '【良い出力の例】（この温度感と改行リズムを真似する。文面そのものや題材はコピーしない）\n\n' +
+    ENDING_SYSTEM_NOTE + '\n\n' +
+    '【良い出力の例】（この温度感と改行リズムを真似する。文面そのものや題材はコピーしない。例の締め方そのものも真似しない）\n\n' +
     o.examples.slice(0, INTERNAL.MAX_EXAMPLES_IN_PROMPT).map(function (e) { return JSON.stringify(e); }).join('\n\n') + '\n\n' +
     '【出力形式】\n' +
     'submit_tweet ツールで提出する。ツールが使えない場合は、次のJSONのみを出力する。改行は文字列内の\\n で表す。\n' +
@@ -625,8 +635,9 @@ function buildEmpathySystemPrompt_(o) {
   );
 }
 
-function buildEmpathyUserPrompt_(theme, issues, recentScenes) {
+function buildEmpathyUserPrompt_(theme, issues, recentScenes, endingBlock) {
   var lines = ['【今回の日常テーマ】' + theme];
+  if (endingBlock) lines.push('', endingBlock);
   if (recentScenes && recentScenes.length) {
     lines.push('', '【最近使ったシーン・切り口：これらと違う場面・書き出しにする】');
     recentScenes.forEach(function (c) { lines.push('- ' + c); });

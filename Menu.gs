@@ -29,18 +29,21 @@ function onOpen() {
       ui.createMenu('テーマ')
         .addItem('テーマを追加生成', 'menuAppendThemes')
         .addItem('テーマの使用状況を更新', 'menuUpdateUsage')
+        .addSeparator()
+        .addItem('次回オチ案プレビュー', 'menuPreviewEnding')
+        .addItem('過去投稿のオチ型を推定して埋める', 'menuFillEndings')
         .addItem('設定を作り直す（ペルソナ・例文も再生成）', 'menuGenerateFresh')
     )
     .addSubMenu(
       ui.createMenu('メンテナンス')
-        .addItem('マイグレーション（アップデート後の差分反映）', 'menuMigrate')
+        .addItem('差分アップデート実行（マイグレーション）', 'menuMigrate')
         .addItem('スプレッドシートのバックアップを作成', 'menuBackup')
         .addItem('Threadsトークンを今すぐ更新', 'menuRefreshToken')
         .addItem('自動投稿を停止（トリガー解除）', 'menuRemoveTriggers')
         .addItem('診断（「はじめに」シートを更新）', 'menuDiagnose')
     )
     .addSeparator()
-    .addItem('バージョン表示', 'menuVersion')
+    .addItem('バージョン情報表示', 'menuVersion')
     .addToUi();
 }
 
@@ -246,6 +249,25 @@ function menuMigrate() {
   });
 }
 
+function menuPreviewEnding() {
+  menuRun_('次回オチ案プレビュー', function () {
+    notify_('次回オチ案プレビュー', previewNextEnding().join('\n'));
+  });
+}
+
+function menuFillEndings() {
+  menuRun_('過去投稿のオチ型を推定', function () {
+    var dry = fillEndingTypes({ dryRun: true });
+    if (!dry.filled) {
+      notify_('過去投稿のオチ型を推定', '記入できる行はありません（推定できず空欄のまま ' + dry.unknown + '件 / 対象外・記入済み ' + dry.skipped + '件）。');
+      return;
+    }
+    if (!confirm_('過去投稿のオチ型を推定', '「オチの型」が空欄の過去の共感・商品あり ' + dry.filled + '件に、本文の末尾から推定した型を書き込みます。\n（本文などの既存の内容は変更しません。「オチ型の由来」は「推定」になります。推定できない ' + dry.unknown + '件は空欄のままです）\n\n実行しますか？', true)) return;
+    var r = fillEndingTypes({});
+    notify_('過去投稿のオチ型を推定', r.filled + '件に記入しました。');
+  });
+}
+
 function menuBackup() {
   menuRun_('バックアップ', function () {
     var url = backupSpreadsheet_();
@@ -280,7 +302,7 @@ function showVersion() {
     '更新履歴:',
   ].concat(CHANGELOG.slice(0, 5).map(function (c) { return '・v' + c.version + '（' + c.date + '）' + c.note; }));
   if (applied < SCHEMA_VERSION || (tool && tool !== TOOL_VERSION)) {
-    lines.push('', '⚠ コードとシートのバージョンが異なります。「メンテナンス → マイグレーション」を実行してください。');
+    lines.push('', '⚠ コードとシートのバージョンが異なります。「メンテナンス → 差分アップデート実行（マイグレーション）」を実行してください。');
   }
   return lines;
 }
@@ -322,7 +344,7 @@ function diagnoseLines_() {
     lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE'));
   }
   lines.push('・バージョン: ツール v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_() + '（コード側 v' + SCHEMA_VERSION + '）');
-  if (!isSchemaCurrent_() && sheetsOk) lines.push('⚠ シートがコードより古い可能性があります → 「メンテナンス → マイグレーション」');
+  if (!isSchemaCurrent_() && sheetsOk) lines.push('⚠ シートがコードより古い可能性があります → 「メンテナンス → 差分アップデート実行（マイグレーション）」');
   flushLogs_();
   return lines;
 }

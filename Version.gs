@@ -11,10 +11,11 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.0.0';
-var SCHEMA_VERSION = 1;
+var TOOL_VERSION = '1.1.0';
+var SCHEMA_VERSION = 2;
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 var CHANGELOG = [
+  { version: '1.1.0', schema: 2, date: '2026-12-03', note: 'オチ・展開の型の多様化（Endings.gs 新規）。履歴に「オチの型」「オチ型の由来」「ツールver」列を追加（要マイグレーション）。変更: Endings.gs(新規) Prompts.gs Poster.gs History.gs Sheets.gs Config.gs Main.gs Menu.gs Version.gs' },
   { version: '1.0.0', schema: 1, date: '2026-12-02', note: '初版（Node.js版 post_once / empathy / question / generate_settings の GAS 移植）' },
 ];

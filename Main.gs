@@ -157,8 +157,11 @@ function setupSheets() {
 
 // アップデート後の差分反映。不足しているシート・見出し・設定行だけを追加し、入力済みのデータは変更しない
 //   opts.backup: true なら、先にスプレッドシートのコピーを作る
+//   opts.fillEndings: true なら、履歴の「オチの型」が空欄の行に、本文から推定した型を書き込む（空欄のセルだけ。既存の値は上書きしない）
 function runMigration(opts) {
-  var backup = !!(opts && opts.backup === true);
+  opts = opts && typeof opts === 'object' && !opts.triggerUid ? opts : {};
+  var backup = opts.backup === true;
+  var fill = opts.fillEndings === true;
   return runEntry_('マイグレーション', {}, function () {
     var url = '';
     if (backup) {
@@ -166,14 +169,44 @@ function runMigration(opts) {
       logInfo_('バックアップを作成しました: ' + url);
     }
     var report = migrateSheetsCore_({});
+    if (fill) {
+      var f = fillInferredEndings_({});
+      report.push('過去投稿のオチ型を推定して記入: ' + f.filled + '件 / 推定できず空欄のまま ' + f.unknown + '件 / 対象外・記入済み ' + f.skipped + '件');
+    }
     refreshGuideSheet_();
     report.forEach(function (l) { logInfo_(l); });
     return { report: report, backupUrl: url };
   });
 }
 
+// 差分アップデートの入口（エディタから実行する場合はこれ）。runMigration / migrateSheets と同じ動き
+//   opts: { backup: true でバックアップを作成, fillEndings: true で過去行のオチ型を推定して記入 }
+function migrateAll(opts) {
+  return runMigration(opts);
+}
+
 function migrateSheets() {
   return runMigration({});
+}
+
+// 履歴の「オチの型」が空欄の行を、本文の末尾から推定して埋める（空欄のセルだけ。既存の値・本文は変更しない）
+//   opts.dryRun: true なら書き込まず件数だけ返す
+function fillEndingTypes(opts) {
+  opts = opts && typeof opts === 'object' && !opts.triggerUid ? opts : {};
+  return runEntry_('オチ型の推定記入', {}, function () {
+    autoMigrateIfNeeded_();
+    var r = fillInferredEndings_({ dryRun: opts.dryRun === true });
+    logInfo_('オチ型の推定' + (opts.dryRun ? '（確認のみ）' : '') + ': 記入' + (opts.dryRun ? '予定 ' : ' ') + r.filled + '件 / 推定できず空欄 ' + r.unknown + '件 / 対象外・記入済み ' + r.skipped + '件');
+    return r;
+  });
+}
+
+// 次回のオチの型の選ばれやすさを表示用の文章（行の配列）で返す
+function previewNextEnding() {
+  return runEntry_('次回オチ案プレビュー', {}, function () {
+    autoMigrateIfNeeded_();
+    return previewNextEndingLines_();
+  });
 }
 
 // プロフィールから、ペルソナ・テーマ・例文を生成して保存する。opts.fresh=true でペルソナ・例文も作り直す
