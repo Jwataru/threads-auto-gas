@@ -1,0 +1,7 @@
+# Public リポジトリに入れてはいけないもの
+.clasp.json
+.env
+.env.*
+*.log
+.DS_Store
+node_modules/
