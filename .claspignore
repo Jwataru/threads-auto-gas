@@ -1,0 +1,4 @@
+# clasp push の対象から外すもの（.gs と appsscript.json だけをGASに反映する）
+**/*
+!*.gs
+!appsscript.json
