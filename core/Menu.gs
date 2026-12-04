@@ -218,6 +218,48 @@ function menuAppendThemes() {
 }
 
 // ---------------------------------------------------------------------
+// Loader.gs の更新確認（Loader.gs は Apps Script のコードそのものなので、ツール自身では書き換えられない）
+// ---------------------------------------------------------------------
+var LOADER_LATEST_PROP = 'LOADER_LATEST_SEEN';
+
+function versionLess_(a, b) {
+  var x = String(a).split('.').map(Number);
+  var y = String(b).split('.').map(Number);
+  for (var i = 0; i < 3; i++) {
+    var d = (x[i] || 0) - (y[i] || 0);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
+
+// 配布元（GitHub）の Loader.gs の版を確認する。ローダー経由でないとき・取得できないときは null（アップデートは止めない）
+function checkLoaderUpdate_() {
+  if (typeof loader_baseUrl_ !== 'function' || typeof LOADER_VERSION === 'undefined') return null;
+  try {
+    var url = loader_baseUrl_().replace(/core\/$/, '') + 'Loader.gs';
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return null;
+    var m = /var LOADER_VERSION = '([0-9.]+)'/.exec(res.getContentText());
+    if (!m) return null;
+    PropertiesService.getScriptProperties().setProperty(LOADER_LATEST_PROP, m[1]);
+    return { installed: LOADER_VERSION, latest: m[1], url: url, newer: versionLess_(LOADER_VERSION, m[1]) };
+  } catch (e) {
+    return null;
+  }
+}
+
+function loaderUpdateSteps_(info) {
+  return [
+    '▼ Loader.gs に新しい版があります（いま v' + info.installed + ' → 最新 v' + info.latest + '）',
+    '　今までの機能はそのまま動きます。新しい機能を使うときに必要になるので、お手すきのときに貼り替えてください（1分です）。',
+    '　1) 次のURLを開く（最新の Loader.gs の中身が表示されます）: ' + info.url,
+    '　2) 全部を選んでコピー（Ctrl+A → Ctrl+C）',
+    '　3) スプレッドシートの「拡張機能 → Apps Script」で Loader.gs を開き、全部を選んで貼り付け → 保存',
+    '　※ 貼り替えても、APIキー・シートのデータ・トリガーは消えません。',
+  ];
+}
+
+// ---------------------------------------------------------------------
 // メンテナンス
 // ---------------------------------------------------------------------
 // 「最新版にアップデート」: ローダー経由のときは、Loader.gs の入口で最新の本体コードを取得してからここに来る。
@@ -228,6 +270,9 @@ function menuMigrate() {
     var r = runMigration({ backup: backup });
     var lines = ['ツールのバージョン: v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_()].concat(r.report);
     if (typeof loader_lastError_ === 'function' && loader_lastError_()) lines.push('', '⚠ 最新版の取得に失敗したため、保存済みのコードで更新しました: ' + loader_lastError_());
+    var lu = checkLoaderUpdate_();
+    if (lu && lu.newer) lines = lines.concat([''], loaderUpdateSteps_(lu));
+    else if (lu) lines.push('', '✔ Loader.gs は最新です（v' + lu.installed + '）');
     notify_('アップデート完了', lines.join('\n') + (r.backupUrl ? '\n\nバックアップ: ' + r.backupUrl : '') + '\n\nメニューが変わらないときは、シートを再読み込みしてください。');
   });
 }
@@ -336,6 +381,10 @@ function diagnoseLines_() {
     ok(!missingStubs.length, 'ローダーの入口関数' + (missingStubs.length ? '（Loader.gs に不足: ' + missingStubs.join(', ') + ' → Loader.gs を最新版に貼り替えてください）' : ''));
     var le = loader_lastError_();
     if (le) lines.push('⚠ 本体コードの最新取得に失敗しています（キャッシュで動作中）: ' + le);
+    var seenLatest = PropertiesService.getScriptProperties().getProperty(LOADER_LATEST_PROP);
+    if (seenLatest && typeof LOADER_VERSION !== 'undefined' && versionLess_(LOADER_VERSION, seenLatest)) {
+      lines.push('⚠ Loader.gs に新しい版（v' + seenLatest + '）があります（いま v' + LOADER_VERSION + '）。「メンテナンス → 最新版にアップデート」を押すと、貼り替えの手順が表示されます。今までの機能はそのまま動きます');
+    }
   }
   lines.push('・バージョン: ツール v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_() + '（コード側 v' + SCHEMA_VERSION + '）');
   if (!isSchemaCurrent_() && sheetsOk) lines.push('⚠ シートがコードより古い可能性があります → 「メンテナンス → 最新版にアップデート」');

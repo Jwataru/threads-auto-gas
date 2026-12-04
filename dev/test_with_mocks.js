@@ -323,7 +323,9 @@ console.log('== loader');
       edit(file, fn) { fs.writeFileSync(path.join(dir, file), fn(fs.readFileSync(path.join(dir, file), 'utf8'))); },
     };
     r.publish();
+    r.loaderText = fs.readFileSync(path.join(__dirname, '..', 'Loader.gs'), 'utf8');
     r.handler = (url) => {
+      if (url === BASE.replace(/core\/$/, '') + 'Loader.gs') return r.loaderMissing ? { status: 404, body: 'nf' } : { body: r.loaderText };
       if (!url.startsWith(BASE)) return null;
       if (r.down) return { status: 503, body: 'down' };
       const name = url.slice(BASE.length); const f = path.join(dir, name);
@@ -564,6 +566,24 @@ console.log('== loader');
     assert.strictEqual(info[0].first, 2); assert.strictEqual(info[0].n, n);
     assert.deepStrictEqual(JSON.parse(run("JSON.stringify(readTable_(SHEET.themes).rows.map(function (r) { return r['テーマ／ラベル']; }))")), texts, 'content and order preserved');
     assert(!/空行を取り除き/.test(run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
+  });
+
+  t('Loader.gs update notice: shown on update when GitHub has a newer Loader.gs (with copy-paste steps); silent when same or unreachable; diagnosis keeps a reminder', () => {
+    const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
+    const last = () => L.env.alerts[L.env.alerts.length - 1].msg;
+    // 同じ版 → 「最新です」
+    L.run('menuMigrate()'); assert(/✔ Loader\.gs は最新です/.test(last()) && !/貼り替え/.test(last()), last());
+    // 新しい版が GitHub にある
+    L.remote.loaderText = L.remote.loaderText.replace(/var LOADER_VERSION = '[0-9.]+'/, "var LOADER_VERSION = '9.1.0'");
+    L.newExecution(); L.run('menuMigrate()');
+    const msg = last();
+    assert(/新しい版があります（いま v[0-9.]+ → 最新 v9\.1\.0）/.test(msg) && /raw\.githubusercontent\.com\/test-user\/test-repo\/main\/gas_version\/Loader\.gs/.test(msg) && /貼り付け/.test(msg), msg);
+    assert(!/secret-/.test(msg));
+    L.run('menuSetupTriggers()');
+    assert(/Loader\.gs に新しい版（v9\.1\.0）/.test(L.env.sheetValues('現在の状況').map(r => r[0]).join('\n')), 'status sheet keeps the reminder');
+    // 取得できない → 何も出さず、アップデート自体は成功する
+    L.remote.loaderMissing = true; L.newExecution(); L.run('menuMigrate()');
+    assert(/アップデート完了/.test(L.env.alerts[L.env.alerts.length - 1].title) && !/Loader\.gs は最新です|貼り替えてください（1分/.test(last()), last());
   });
 
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
