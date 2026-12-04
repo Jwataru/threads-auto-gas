@@ -353,7 +353,7 @@ console.log('== loader');
     const entries = vm.runInNewContext(fs.readFileSync(path.join(CORE, 'Entry.gs'), 'utf8') + '\nCORE_ENTRIES');
     const menuSrc = fs.readFileSync(path.join(CORE, 'Menu.gs'), 'utf8');
     const handlers = [...menuSrc.matchAll(/addItem\('[^']*', '([^']*)'\)/g)].map(m => m[1]);
-    assert(handlers.length > 20);
+    assert(handlers.length >= 15);
     const loaderOwned = ['loaderForceRefresh', 'loaderClearCache', 'loaderShowStatus'];
     handlers.forEach(h => assert(loaderFns.has(h), 'Loader.gs lacks a function for menu item: ' + h));
     handlers.filter(h => !loaderOwned.includes(h)).forEach(h => assert(entries.includes(h), 'CORE_ENTRIES lacks menu handler: ' + h));
@@ -390,7 +390,7 @@ console.log('== loader');
     const total = Object.keys(L.env.props).reduce((a, k) => a + Buffer.byteLength(k + L.env.props[k]), 0);
     assert(total < 250000, 'cache bytes ' + total);
     const m = L.env.menus[L.env.menus.length - 1];
-    assert(m.items.some(i => i[1] === 'menuSetup') && m.items.some(i => i[1] === 'menuCheckProperties'));
+    assert(m.items.some(i => i[1] === 'menuSetup') && m.items.some(i => i[1] === 'menuMigrate'));
     assert(/取り込みました|本体コードを取得/.test(L.env.alerts.map(a => a.title + a.msg).join('')));
   });
 
@@ -525,15 +525,32 @@ console.log('== loader');
     assert(L.run('showVersion()').join('\n').includes('v' + TVER_NEXT));
   });
 
-  t('required properties check: missing keys are listed with how to set them; values are never shown', () => {
+  t('required properties check (inside the diagnosis): missing keys are listed with how to set them; values are never shown', () => {
     const L = freshLoader({ noSecrets: true }); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()');
-    L.run('menuCheckProperties()');
+    L.run('menuDiagnose()');
     let msg = L.env.alerts[L.env.alerts.length - 1].msg;
-    assert(/✖ ANTHROPIC_API_KEY/.test(msg) && /スクリプト プロパティ/.test(msg) && /ローダー/.test(msg));
+    assert(/✖ ANTHROPIC_API_KEY/.test(msg) && /スクリプト プロパティ/.test(msg) && /✖ APIキー・トークン/.test(msg));
     assert.throws(() => L.run('testPostEmpathy()'), /未設定のキー.*ANTHROPIC_API_KEY/);
     SECRET_KEYS.forEach(k => { L.env.props[k] = 'v-' + k; });
-    L.run('menuCheckProperties()'); msg = L.env.alerts[L.env.alerts.length - 1].msg;
-    assert(/必須のキーはすべて設定済み/.test(msg) && !/v-ANTHROPIC/.test(msg));
+    L.run('menuDiagnose()'); msg = L.env.alerts[L.env.alerts.length - 1].msg;
+    assert(/✔ APIキー・トークン/.test(msg) && !/未設定のキーがあります/.test(msg) && !/v-ANTHROPIC/.test(msg));
+  });
+
+  t('menu is compact: one update item, no preview / loader / property-check items; diagnosis refreshes automatically after operations', () => {
+    const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
+    L.run('onOpen()');
+    const items = JSON.stringify(L.env.menus[L.env.menus.length - 1]);
+    ['menuPreviewEmpathy', 'menuCheckProperties', 'loaderClearCache', 'loaderShowStatus', 'loaderForceRefresh'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
+    assert(items.includes('menuMigrate') && items.includes('menuDiagnose'));
+    // 診断シートは、操作のあとに自動で更新される（診断メニューを押さなくてよい）
+    const guide = () => L.env.sheetValues('はじめに').map(r => r[0]).join('\n');
+    assert(/自動投稿のトリガー（0件）/.test(guide()), guide());
+    L.run('menuSetupTriggers()');
+    assert(/✔ 自動投稿のトリガー（[1-9]/.test(guide()), 'after trigger setup');
+    L.run('testPostEmpathy()');
+    assert(/今日の実施 [1-9]回/.test(guide()) || /今日の実施 0回/.test(guide()), 'status line present after a post');
+    L.run('menuRemoveTriggers()');
+    assert(/自動投稿のトリガー（0件）/.test(guide()), 'after removal');
   });
 
   t('diagnose reports missing Loader entry functions (old Loader.gs vs new core)', () => {

@@ -322,7 +322,7 @@ function missingSecrets_(keys) {
 function assertSecrets_(keys) {
   var missing = missingSecrets_(keys);
   if (missing.length) {
-    throw new Error('スクリプトプロパティに未設定のキーがあります: ' + missing.join(', ') + '（メニュー「自動投稿ツール → ② APIキー・トークンを設定」から入力するか、Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加してください。確認はメニュー「メンテナンス → 必須プロパティの確認」）');
+    throw new Error('スクリプトプロパティに未設定のキーがあります: ' + missing.join(', ') + '（メニュー「自動投稿ツール → ② APIキー・トークンを設定」から入力するか、Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加してください。確認はメニュー「メンテナンス → 診断を手動で更新」）');
   }
 }
 

@@ -32,6 +32,7 @@ function runEntry_(label, opts, fn) {
     throw e;
   } finally {
     flushLogs_();
+    if (!opts.noGuide) refreshGuideQuietly_();
   }
 }
 

@@ -23,9 +23,8 @@ var CORE_ENTRIES = [
   'migrateAll', 'runMigration', 'migrateSheets', 'fillEndingTypes', 'previewNextEnding',
   'setupTriggers', 'removeTriggers', 'showVersion',
   // メニューの項目
-  'menuSetup', 'menuSetSecrets', 'menuCheckProperties', 'menuCheckConnections',
+  'menuSetup', 'menuSetSecrets', 'menuCheckConnections',
   'menuGenerate', 'menuGenerateFresh',
-  'menuPreviewEmpathy', 'menuPreviewQuestion', 'menuPreviewProduct',
   'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow',
   'menuSetupTriggers', 'menuRemoveTriggers',
   'menuAppendThemes', 'menuUpdateUsage', 'menuPreviewEnding', 'menuFillEndings',

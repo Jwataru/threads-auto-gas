@@ -15,15 +15,11 @@ function onOpen() {
     .addItem('⑤ 自動投稿を開始（トリガー設定）', 'menuSetupTriggers')
     .addSeparator()
     .addSubMenu(
-      ui.createMenu('テスト')
-        .addItem('プレビュー：共感（投稿しない）', 'menuPreviewEmpathy')
-        .addItem('プレビュー：問いかけ（投稿しない）', 'menuPreviewQuestion')
-        .addItem('プレビュー：商品あり（投稿しない）', 'menuPreviewProduct')
-        .addSeparator()
-        .addItem('実際に投稿：共感', 'menuPostEmpathy')
-        .addItem('実際に投稿：問いかけ', 'menuPostQuestion')
-        .addItem('実際に投稿：商品あり', 'menuPostProduct')
-        .addItem('実際に投稿：抽選で1回（定期実行と同じ）', 'menuRunNow')
+      ui.createMenu('テスト（実際に投稿します）')
+        .addItem('共感を1回投稿', 'menuPostEmpathy')
+        .addItem('問いかけを1回投稿', 'menuPostQuestion')
+        .addItem('商品ありを1回投稿', 'menuPostProduct')
+        .addItem('抽選で1回投稿（定期実行と同じ）', 'menuRunNow')
     )
     .addSubMenu(
       ui.createMenu('テーマ')
@@ -36,16 +32,12 @@ function onOpen() {
     )
     .addSubMenu(
       ui.createMenu('メンテナンス')
-        .addItem('差分アップデート実行（マイグレーション）', 'menuMigrate')
+        .addItem('最新版にアップデート（ツールの更新＋シートの更新）', 'menuMigrate')
+        .addItem('診断を手動で更新（「はじめに」シート）', 'menuDiagnose')
+        .addSeparator()
         .addItem('スプレッドシートのバックアップを作成', 'menuBackup')
         .addItem('Threadsトークンを今すぐ更新', 'menuRefreshToken')
         .addItem('自動投稿を停止（トリガー解除）', 'menuRemoveTriggers')
-        .addItem('診断（「はじめに」シートを更新）', 'menuDiagnose')
-        .addItem('必須プロパティの確認（APIキー等の未設定チェック）', 'menuCheckProperties')
-        .addSeparator()
-        .addItem('ローダー：本体コードを強制的に最新取得', 'loaderForceRefresh')
-        .addItem('ローダー：キャッシュを消去', 'loaderClearCache')
-        .addItem('ローダー：状態・診断', 'loaderShowStatus')
     )
     .addSeparator()
     .addItem('バージョン情報表示', 'menuVersion')
@@ -77,25 +69,6 @@ function menuSetup() {
   });
 }
 
-function menuCheckProperties() {
-  menuRun_('必須プロパティの確認', function () {
-    var r = propertyCheckLines_();
-    var lines = r.lines.slice();
-    if (r.missing.length) {
-      lines.push('', '▼ 未設定のものがあります。次のどちらかで設定してください。',
-        '① メニュー「自動投稿ツール → ② APIキー・トークンを設定」（順番に聞かれます）',
-        '② Apps Script の左メニュー「プロジェクトの設定（歯車）」→ 一番下「スクリプト プロパティ」→「スクリプト プロパティを追加」（名前=上の英字、値=キー）');
-    } else {
-      lines.push('', '必須のキーはすべて設定済みです。次は「③ 接続チェック」で実際に通信できるか確認してください。');
-    }
-    if (typeof loader_statusLines_ === 'function') {
-      lines.push('', '【ローダー】');
-      loader_statusLines_().forEach(function (l) { lines.push(l); });
-    }
-    notify_('必須プロパティの確認', lines.join('\n'));
-  });
-}
-
 function menuSetSecrets() {
   menuRun_('APIキー・トークンの設定', function () {
     var ui = getUi_();
@@ -117,6 +90,7 @@ function menuSetSecrets() {
       changed++;
     }
     notify_('APIキー・トークンの設定', changed + ' 件を保存しました（スクリプトプロパティに保存され、シートには残りません）。\n次は「③ 接続チェック」で確認してください。');
+    refreshGuideQuietly_();
   });
 }
 
@@ -173,6 +147,7 @@ function menuCheckConnections() {
     } finally {
       flushLogs_();
     }
+    refreshGuideQuietly_();
     notify_('接続チェックの結果', lines.join('\n'));
   });
 }
@@ -183,7 +158,7 @@ function menuCheckConnections() {
 function menuGenerate() {
   menuRun_('設定の生成', function () {
     var r = refreshSettings({});
-    if (r && r.saved) notify_('設定の生成', '保存しました。「テーマ管理」「例文」「生成設定」シートで内容を確認・編集できます。\n次は「テスト → プレビュー」で文面を確認してください。');
+    if (r && r.saved) notify_('設定の生成', '保存しました。「テーマ管理」「例文」「生成設定」シートで内容を確認・編集できます。\n次は「⑤ 自動投稿を開始」に進んでください（先に「テスト」で1回投稿して確認することもできます）。');
   });
 }
 
@@ -195,16 +170,6 @@ function menuGenerateFresh() {
   });
 }
 
-function menuPreview_(title, fn) {
-  menuRun_(title, function () {
-    toast_('文面を生成しています…（投稿はしません）');
-    notify_(title, formatResultMessage_(fn()));
-  });
-}
-
-function menuPreviewEmpathy() { menuPreview_('プレビュー：共感', previewPostEmpathy); }
-function menuPreviewQuestion() { menuPreview_('プレビュー：問いかけ', previewPostQuestion); }
-function menuPreviewProduct() { menuPreview_('プレビュー：商品あり', previewPostOnce); }
 
 function menuPost_(title, fn) {
   menuRun_(title, function () {
@@ -265,11 +230,15 @@ function menuUpdateUsage() {
 // ---------------------------------------------------------------------
 // メンテナンス
 // ---------------------------------------------------------------------
+// 「最新版にアップデート」: ローダー経由のときは、Loader.gs の入口で最新の本体コードを取得してからここに来る。
+// ここでは、シートに不足している列・設定行を足す（入力済みのデータは変更しない）。
 function menuMigrate() {
-  menuRun_('マイグレーション', function () {
-    var backup = confirm_('マイグレーション', 'アップデート後の差分反映を行います（不足しているシート・列・設定行を足すだけで、入力済みのデータは変更しません）。\n\n念のため、先にスプレッドシートのバックアップ（コピー）を作成しますか？', true);
+  menuRun_('アップデート', function () {
+    var backup = confirm_('最新版にアップデート', 'ツールを最新版にして、シートに足りない列・設定行を追加します（入力済みのデータは変更しません）。\n\n念のため、先にスプレッドシートのバックアップ（コピー）を作成しますか？', true);
     var r = runMigration({ backup: backup });
-    notify_('マイグレーション完了', r.report.join('\n') + (r.backupUrl ? '\n\nバックアップ: ' + r.backupUrl : ''));
+    var lines = ['ツールのバージョン: v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_()].concat(r.report);
+    if (typeof loader_lastError_ === 'function' && loader_lastError_()) lines.push('', '⚠ 最新版の取得に失敗したため、保存済みのコードで更新しました: ' + loader_lastError_());
+    notify_('アップデート完了', lines.join('\n') + (r.backupUrl ? '\n\nバックアップ: ' + r.backupUrl : '') + '\n\nメニューが変わらないときは、シートを再読み込みしてください。');
   });
 }
 
@@ -306,12 +275,27 @@ function menuRefreshToken() {
   });
 }
 
+// 診断は、各操作（投稿・設定・トリガー設定など）のあとに「はじめに」シートへ自動で反映される。
+// これは「今すぐ確認したい」ときの手動更新。未設定のキーがあれば、設定方法も案内する。
 function menuDiagnose() {
   menuRun_('診断', function () {
+    beginRun_('診断');
     var lines = diagnoseLines_();
+    var r = propertyCheckLines_();
+    if (r.missing.length) lines.push('', '▼ 未設定のキーがあります', r.lines.join('\n'), '設定方法: メニュー「② APIキー・トークンを設定」（順番に聞かれます）、または Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加。値はここには表示されません。');
     refreshGuideSheet_();
     notify_('診断結果（「' + SHEET.guide + '」シートにも反映しました）', lines.join('\n'));
   });
+}
+
+// 「はじめに」シートの自動更新（失敗しても本来の処理には影響させない）。シートが無い＝初期セットアップ前は何もしない
+function refreshGuideQuietly_() {
+  try {
+    if (!getSheet_(SHEET.guide)) return;
+    refreshGuideSheet_();
+  } catch (e) {
+    try { Logger.log('「はじめに」シートの自動更新に失敗: ' + e.message); } catch (e2) { /* ignore */ }
+  }
 }
 
 function showVersion() {
@@ -330,7 +314,7 @@ function showVersion() {
     loader_statusLines_().forEach(function (l) { lines.push(l); });
   }
   if (applied < SCHEMA_VERSION || (tool && tool !== TOOL_VERSION)) {
-    lines.push('', '⚠ コードとシートのバージョンが異なります。「メンテナンス → 差分アップデート実行（マイグレーション）」を実行してください。');
+    lines.push('', '⚠ コードとシートのバージョンが異なります。「メンテナンス → 最新版にアップデート」を実行してください。');
   }
   return lines;
 }
@@ -345,7 +329,6 @@ function menuVersion() {
 // 診断・「はじめに」シート
 // =====================================================================
 function diagnoseLines_() {
-  beginRun_('診断');
   var lines = [];
   var ok = function (b, text) { lines.push((b ? '✔ ' : '✖ ') + text); };
 
@@ -384,7 +367,7 @@ function diagnoseLines_() {
     if (le) lines.push('⚠ 本体コードの最新取得に失敗しています（キャッシュで動作中）: ' + le);
   }
   lines.push('・バージョン: ツール v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_() + '（コード側 v' + SCHEMA_VERSION + '）');
-  if (!isSchemaCurrent_() && sheetsOk) lines.push('⚠ シートがコードより古い可能性があります → 「メンテナンス → 差分アップデート実行（マイグレーション）」');
+  if (!isSchemaCurrent_() && sheetsOk) lines.push('⚠ シートがコードより古い可能性があります → 「メンテナンス → 最新版にアップデート」');
   flushLogs_();
   return lines;
 }
@@ -395,7 +378,7 @@ function refreshGuideSheet_() {
   sheet.clear();
   var rows = [
     [TOOL_NAME],
-    ['バージョン v' + TOOL_VERSION + '（シート構造 v' + SCHEMA_VERSION + '）／ このシートはメニュー「診断」で自動更新されます（手で書き換えても消えます）'],
+    ['バージョン v' + TOOL_VERSION + '（シート構造 v' + SCHEMA_VERSION + '）／ このシートは、投稿や設定などの操作のあとに自動で更新されます（手で書き換えても消えます。今すぐ更新するなら メンテナンス → 診断を手動で更新）'],
     [''],
     ['■ セットアップ手順（上のメニュー「自動投稿ツール」から順番に）'],
     ['① 初期セットアップ（シート作成）'],
@@ -404,8 +387,8 @@ function refreshGuideSheet_() {
     ['③ 接続チェック（すべて ✔ になればOK）'],
     ['④ 設定を生成（プロフィールから、ペルソナ・テーマ・例文をAIが作ります）'],
     ['　→「テーマ管理」「例文」シートで、内容を確認・編集できます'],
-    ['⑤ テスト → 「プレビュー」で文面を確認 →「実際に投稿」で動作確認'],
-    ['⑥ 自動投稿を開始（トリガー設定）'],
+    ['⑤ 自動投稿を開始（トリガー設定）'],
+    ['　→ 先に動作を確かめたいときは「テスト」で1回投稿できます（実際に投稿されます）'],
     [''],
     ['■ 日常の使い方'],
     ['・投稿の頻度・時刻・比率・口調などは「設定」シートで変更（時刻を変えたら「⑤ 自動投稿を開始」を押し直す）'],
@@ -426,7 +409,7 @@ function refreshGuideSheet_() {
   sheet.setColumnWidth(1, 900);
   sheet.getRange(1, 1).setFontSize(16).setFontWeight('bold');
   sheet.getRange(2, 1).setFontColor('#666666');
-  [4, 14, 20].forEach(function (r) { sheet.getRange(r, 1).setFontWeight('bold').setBackground('#e8f0fe'); });
+  rows.forEach(function (row, i) { if (/^■/.test(row[0])) sheet.getRange(i + 1, 1).setFontWeight('bold').setBackground('#e8f0fe'); });
   sheet.getRange(1, 1, rows.length, 1).setWrap(true).setVerticalAlignment('top');
   sheet.setHiddenGridlines(true);
 }

@@ -8,7 +8,7 @@
  *
  *   ・通常はキャッシュを使い、TTL（既定 6 時間）が過ぎたら GitHub から再取得します
  *   ・取得に失敗したときは、直近のキャッシュで実行します（フォールバック）
- *   ・メニューの「差分アップデート実行」は、最新を取得してからマイグレーションします
+ *   ・メニューの「メンテナンス → 最新版にアップデート」は、最新を取得してからシートの差分更新（マイグレーション）をします
  *   ・シートを開いたとき（onOpen）は Google の制約で通信できないため、キャッシュだけで動きます
  *
  * 設定（すべて任意。Apps Script の「プロジェクトの設定 → スクリプト プロパティ」）:
@@ -21,7 +21,7 @@
  */
 
 var LOADER_VERSION = '1.0.0';
-var LOADER_DEFAULT_BASE_URL = 'https://raw.githubusercontent.com/Jwataru/threads-auto-gas/main/core/';
+var LOADER_DEFAULT_BASE_URL = 'https://raw.githubusercontent.com/YOUR_GITHUB_USER/YOUR_REPO/main/core/';
 var LOADER_CACHE_MINUTES_DEFAULT = 360;
 var LOADER_CHUNK_SIZE = 8000; // Script Properties は 1 値 9KB まで
 var LOADER_MAX_B64 = 220000; // 旧世代と新世代が同時に載る間も、合計 500KB に収める
@@ -71,13 +71,9 @@ function showVersion() { return loader_call_('showVersion', arguments); }
 // --- メニューの項目
 function menuSetup() { return loader_call_('menuSetup', arguments); }
 function menuSetSecrets() { return loader_call_('menuSetSecrets', arguments); }
-function menuCheckProperties() { return loader_call_('menuCheckProperties', arguments); }
 function menuCheckConnections() { return loader_call_('menuCheckConnections', arguments); }
 function menuGenerate() { return loader_call_('menuGenerate', arguments); }
 function menuGenerateFresh() { return loader_call_('menuGenerateFresh', arguments); }
-function menuPreviewEmpathy() { return loader_call_('menuPreviewEmpathy', arguments); }
-function menuPreviewQuestion() { return loader_call_('menuPreviewQuestion', arguments); }
-function menuPreviewProduct() { return loader_call_('menuPreviewProduct', arguments); }
 function menuPostEmpathy() { return loader_call_('menuPostEmpathy', arguments); }
 function menuPostQuestion() { return loader_call_('menuPostQuestion', arguments); }
 function menuPostProduct() { return loader_call_('menuPostProduct', arguments); }
@@ -116,7 +112,7 @@ function loaderForceRefresh() {
     var after = loader_readMeta_();
     var changed = !before || !after || before.hash !== after.hash;
     try { if (core.onOpen) core.onOpen(); } catch (e) { /* メニューの再作成に失敗しても更新自体は成功 */ }
-    loader_ui_('本体コードを取得しました', (changed ? '新しい版を取り込みました。' : 'すでに最新でした（変更なし）。') + '\n\n' + loader_statusLines_().join('\n') + '\n\nメニューが変わらないときは、シートを再読み込みしてください。\n※ 本体にシート構造の更新がある場合は「メンテナンス → 差分アップデート実行」を押してください。');
+    loader_ui_('本体コードを取得しました', (changed ? '新しい版を取り込みました。' : 'すでに最新でした（変更なし）。') + '\n\n' + loader_statusLines_().join('\n') + '\n\nメニューが変わらないときは、シートを再読み込みしてください。\n※ 本体にシート構造の更新がある場合は「メンテナンス → 最新版にアップデート」を押してください。');
   } catch (e) {
     loader_ui_('取得に失敗しました', e.message);
   }
@@ -129,7 +125,7 @@ function loaderClearCache() {
   if (ui && ui.alert('キャッシュの消去', '保存してある本体コードのキャッシュを消します。\n次回の実行時に GitHub から取得し直します（通信できないと動きません）。\nよろしいですか？', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   var n = loader_clearCache_();
   loader_core_ = null;
-  loader_ui_('キャッシュを消去しました', n + ' 件のキャッシュ用プロパティを削除しました。\n（APIキー等の設定は消えていません）\n続けて「ローダー：本体コードを強制的に最新取得」を実行してください。');
+  loader_ui_('キャッシュを消去しました', n + ' 件のキャッシュ用プロパティを削除しました。\n（APIキー等の設定は消えていません）\n続けて、メニュー「メンテナンス → 最新版にアップデート」を実行してください。');
 }
 
 function loaderShowStatus() {
@@ -168,7 +164,7 @@ function loader_call_(name, args, opts) {
   var fn = core[name];
   if (typeof fn !== 'function') {
     if (/^menuSlot\d+$/.test(name)) throw new Error('この項目は、現在の本体では使われていません。');
-    throw new Error('本体コードに関数「' + name + '」がありません。メニュー「メンテナンス → ローダー：本体コードを強制的に最新取得」を試してください（解決しない場合は開発者へ連絡してください）。');
+    throw new Error('本体コードに関数「' + name + '」がありません。メニュー「メンテナンス → 最新版にアップデート」を試してください（解決しない場合は開発者へ連絡してください）。');
   }
   return fn.apply(null, args ? Array.prototype.slice.call(args) : []);
 }
@@ -212,11 +208,11 @@ function loader_getCore_(opts) {
     }
   }
   if (!bundle) {
-    if (!meta) throw new Error('本体コードがまだ取得されていません。メニュー「メンテナンス → ローダー：本体コードを強制的に最新取得」を実行してください（初回のみ必要です）。');
+    if (!meta) throw new Error('本体コードがまだ取得されていません。メニュー「自動投稿ツール → 初回：本体コードを取得する」を実行してください（初回のみ必要です。メニューが出ていなければシートを再読み込みしてください）。');
     try {
       bundle = loader_loadCache_(meta);
     } catch (e3) {
-      if (opts.cacheOnly || opts.retried_) throw new Error('キャッシュを読み込めません（' + loader_short_(e3.message) + '）。「ローダー：本体コードを強制的に最新取得」を実行してください。');
+      if (opts.cacheOnly || opts.retried_) throw new Error('キャッシュを読み込めません（' + loader_short_(e3.message) + '）。メニュー「自動投稿ツール → 初回：本体コードを取得する」を実行してください。');
       loader_clearCache_();
       return loader_getCore_({ force: true, retried_: true });
     }
@@ -319,7 +315,7 @@ function loader_noRetry_(e) {
 
 function loader_failMessage_(e, hasCache) {
   var head = hasCache ? '本体コードの最新版を取得できませんでした: ' : '本体コードを GitHub から取得できませんでした: ';
-  var tail = hasCache ? '' : '\n\n通信状況や CORE_BASE_URL を確認し、メニュー「メンテナンス → ローダー：状態・診断」で原因を確認してください。';
+  var tail = hasCache ? '' : '\n\n通信状況や CORE_BASE_URL を確認し、メニュー「メンテナンス → 診断を手動で更新」（または Apps Script で関数 loaderShowStatus を実行）で原因を確認してください。';
   return head + e.message + tail;
 }
 
