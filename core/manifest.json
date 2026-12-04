@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.7.0",
+  "coreVersion": "1.8.0",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "82b7663ef088fe9a7972597b6038a506f88a404f3099f238bc8d382671bb3631",
+  "hash": "2726e3f093d7df1d3545368191d40864ad9fc6aa357cefc12e875434829aeb3e",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 6180,
-      "sha256": "c6a5d0981f301c084f3b4fddf25c2429374413a97b0614243e7b5245b4eb61d8"
+      "bytes": 6648,
+      "sha256": "d742a9990ef32744cdd9dc37aae08b15c0ef769f7e3a594c85aebeb7d2b35a5d"
     },
     {
       "name": "Entry.gs",
@@ -72,8 +72,8 @@
     },
     {
       "name": "Menu.gs",
-      "bytes": 32173,
-      "sha256": "116bcfe3d0e8c84356c67519d181522f0ad08896bcceffb9c346acea709722e0"
+      "bytes": 39498,
+      "sha256": "a012f0f2bbac0a2a1dd53e39f2b667d68167152b39edc1a75e3e4904cea1daa7"
     }
   ]
 }

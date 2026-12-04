@@ -665,6 +665,31 @@ console.log('== loader');
     assert(/アップデート完了/.test(L.env.alerts[L.env.alerts.length - 1].title) && !/Loader\.gs は最新です|貼り替えてください（1分/.test(last()), last());
   });
 
+  t('status sheet: "おすすめの操作" shows latest/outdated version and whether to generate more themes (days left from unused themes)', () => {
+    const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
+    const status = () => L.env.sheetValues('現在の状況').map(r => r[0]).join('\n');
+    L.run('menuSetupTriggers()');
+    let st = status();
+    assert(/■ おすすめの操作/.test(st) && /✔ 最新版です（ツール v[0-9.]+）/.test(st), st);
+    assert(st.indexOf('■ おすすめの操作') < st.indexOf('■ 現在の状態'), 'advice comes first');
+    // 生成直後は未使用だらけ → 追加不要。テーマの残りも出る
+    assert(/✔ テーマ追加生成は、今は不要です/.test(st) && /■ テーマの残り/.test(st) && /共感テーマ：未使用 \d+ \/ 全 \d+件/.test(st), st);
+    // 共感テーマを使い切る（使用回数を入れる）→ 追加をおすすめ
+    { const sh = L.env.sheets['テーマ管理'].api; const v = L.env.sheetValues('テーマ管理'); const ci = v[0].indexOf('使用回数'); v.forEach((row, i) => { if (i > 0 && row[v[0].indexOf('種別')] === '共感') sh.getRange(i + 1, ci + 1).setValue(2); }); }
+    L.run('menuSetupTriggers()'); st = status();
+    assert(/⚠ テーマ追加生成をおすすめします（共感テーマが残り少なめ）/.test(st) && /⚠ 共感テーマ：未使用 0 \//.test(st) && /✔ 問いかけテーマ/.test(st), st);
+    // 配布元に新しい版がある → 更新を促す
+    L.remote.edit('Version.gs', t => t.replace(/TOOL_VERSION = '[0-9.]+'/, "TOOL_VERSION = '9.9.0'")); L.remote.publish();
+    L.run("PropertiesService.getScriptProperties().deleteProperty('LATEST_VERSION_SEEN')"); L.run('menuSetupTriggers()'); st = status();
+    assert(/⚠ 新しい版があります（いま v[0-9.]+ → 最新 v9\.9\.0）→ 「メンテナンス → 最新版にアップデート」/.test(st), st);
+    // アップデート後は「最新版です」に戻る
+    L.newExecution(); L.run('menuMigrate()'); st = status();
+    assert(/✔ 最新版です（ツール v9\.9\.0）/.test(st), st);
+    // 取得できない（キャッシュも無い）→ 断定しない
+    L.remote.down = true; L.run("PropertiesService.getScriptProperties().deleteProperty('LATEST_VERSION_SEEN')"); L.run('menuSetupTriggers()'); st = status();
+    assert(/最新版かどうかを確認できませんでした/.test(st) && !/✔ 最新版です/.test(st), st);
+  });
+
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
     L.run('onOpen()');

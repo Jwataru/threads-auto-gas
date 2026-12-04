@@ -271,6 +271,7 @@ function menuMigrate() {
     var lines = ['ツールのバージョン: v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_()].concat(r.report);
     if (typeof loader_lastError_ === 'function' && loader_lastError_()) lines.push('', '⚠ 最新版の取得に失敗したため、保存済みのコードで更新しました: ' + loader_lastError_());
     var lu = checkLoaderUpdate_();
+    try { fetchLatestVersions_(true); } catch (e) { /* 表示用の確認なので失敗しても続行 */ }
     if (lu && lu.newer) lines = lines.concat([''], loaderUpdateSteps_(lu));
     else if (lu) lines.push('', '✔ Loader.gs は最新です（v' + lu.installed + '）');
     notify_('アップデート完了', lines.join('\n') + (r.backupUrl ? '\n\nバックアップ: ' + r.backupUrl : '') + '\n\nメニューが変わらないときは、シートを再読み込みしてください。');
@@ -381,13 +382,8 @@ function diagnoseLines_() {
     ok(!missingStubs.length, 'ローダーの入口関数' + (missingStubs.length ? '（Loader.gs に不足: ' + missingStubs.join(', ') + ' → Loader.gs を最新版に貼り替えてください）' : ''));
     var le = loader_lastError_();
     if (le) lines.push('⚠ 本体コードの最新取得に失敗しています（キャッシュで動作中）: ' + le);
-    var seenLatest = PropertiesService.getScriptProperties().getProperty(LOADER_LATEST_PROP);
-    if (seenLatest && typeof LOADER_VERSION !== 'undefined' && versionLess_(LOADER_VERSION, seenLatest)) {
-      lines.push('⚠ Loader.gs に新しい版（v' + seenLatest + '）があります（いま v' + LOADER_VERSION + '）。「メンテナンス → 最新版にアップデート」を押すと、貼り替えの手順が表示されます。今までの機能はそのまま動きます');
-    }
   }
   lines.push('・バージョン: ツール v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_() + '（コード側 v' + SCHEMA_VERSION + '）');
-  if (!isSchemaCurrent_() && sheetsOk) lines.push('⚠ シートがコードより古い可能性があります → 「メンテナンス → 最新版にアップデート」');
   flushLogs_();
   return lines;
 }
@@ -405,6 +401,7 @@ function writeTextSheet_(name, rows, opts) {
     var cell = sheet.getRange(i + 1, 1);
     if (/^■/.test(row[0])) cell.setFontWeight('bold').setBackground('#e8f0fe');
     else if (opts.colorize && /^✖/.test(row[0])) cell.setFontColor('#c5221f');
+    else if (opts.colorize && /^⚠/.test(row[0])) cell.setFontColor('#e37400');
     else if (opts.colorize && /^✔/.test(row[0])) cell.setFontColor('#188038');
   });
   sheet.getRange(1, 1, rows.length, 1).setWrap(true).setVerticalAlignment('top');
@@ -499,6 +496,112 @@ function writeGuideSheet_() {
 }
 
 // 「現在の状況」シート: 今の状態（診断）と、次の投稿のオチの出やすさ。操作のあとに自動で書き換わる
+// ---------------------------------------------------------------------
+// 「現在の状況」の「おすすめの操作」: 最新版かどうか／テーマ追加生成が必要か
+// ---------------------------------------------------------------------
+var LATEST_CACHE_PROP = 'LATEST_VERSION_SEEN';
+var LATEST_TTL_MS = 60 * 60 * 1000;
+
+// 配布元（GitHub）の最新バージョンを調べる（1時間キャッシュ。force=true で必ず取得）。戻り値: { core, loader, stale } または null
+function fetchLatestVersions_(force) {
+  if (typeof loader_baseUrl_ !== 'function') return null;
+  var props = PropertiesService.getScriptProperties();
+  var cached = null;
+  try { cached = JSON.parse(props.getProperty(LATEST_CACHE_PROP) || 'null'); } catch (e) { cached = null; }
+  if (!force && cached && cached.at && Date.now() - cached.at < LATEST_TTL_MS) return { core: cached.core, loader: cached.loader, stale: false };
+  try {
+    var base = loader_baseUrl_();
+    var res = UrlFetchApp.fetch(base + 'manifest.json', { muteHttpExceptions: true, followRedirects: true, headers: { 'Cache-Control': 'no-cache' } });
+    if (res.getResponseCode() !== 200) throw new Error('HTTP ' + res.getResponseCode());
+    var core = String(JSON.parse(res.getContentText()).coreVersion || '');
+    if (!/^[0-9.]+$/.test(core)) throw new Error('manifest の版が読めません');
+    var loader = '';
+    try {
+      var lr = UrlFetchApp.fetch(base.replace(/core\/$/, '') + 'Loader.gs', { muteHttpExceptions: true, followRedirects: true });
+      var m = lr.getResponseCode() === 200 ? /var LOADER_VERSION = '([0-9.]+)'/.exec(lr.getContentText()) : null;
+      if (m) { loader = m[1]; props.setProperty(LOADER_LATEST_PROP, m[1]); }
+    } catch (e2) { /* Loader の版が取れなくても、本体の判定は続ける */ }
+    props.setProperty(LATEST_CACHE_PROP, JSON.stringify({ core: core, loader: loader, at: Date.now() }));
+    return { core: core, loader: loader, stale: false };
+  } catch (e) {
+    return cached ? { core: cached.core, loader: cached.loader, stale: true } : null;
+  }
+}
+
+// 最新版かどうかの表示（✔ 最新版です／⚠ 新しい版があります）
+function updateAdviceLines_() {
+  var lines = [];
+  var latest = null;
+  try { latest = fetchLatestVersions_(false); } catch (e) { latest = null; }
+  var viaLoader = typeof loader_baseUrl_ === 'function';
+  var sheetsOk = !!getSheet_(SHEET.settings);
+  var sheetOld = sheetsOk && !isSchemaCurrent_();
+  var how = '「メンテナンス → 最新版にアップデート」を押してください';
+  var needUpdate = false;
+  if (latest && versionLess_(TOOL_VERSION, latest.core)) {
+    lines.push('⚠ 新しい版があります（いま v' + TOOL_VERSION + ' → 最新 v' + latest.core + '）→ ' + how);
+    needUpdate = true;
+  } else if (sheetOld) {
+    lines.push('⚠ シートの更新がまだ適用されていません → ' + how);
+    needUpdate = true;
+  }
+  if (!needUpdate) {
+    if (latest) lines.push('✔ 最新版です（ツール v' + TOOL_VERSION + '）' + (latest.stale ? '　※最新情報の取得に失敗したため、前回確認時の情報で判定しています' : ''));
+    else if (viaLoader) lines.push('・最新版かどうかを確認できませんでした（通信できないか、取得先の設定を確認してください）。いまのツールは v' + TOOL_VERSION);
+    else lines.push('✔ ツール v' + TOOL_VERSION + '（シートも最新です）');
+  }
+  if (latest && latest.loader && typeof LOADER_VERSION !== 'undefined' && versionLess_(LOADER_VERSION, latest.loader)) {
+    lines.push('⚠ Loader.gs に新しい版（v' + latest.loader + '）があります（いま v' + LOADER_VERSION + '）。' + how + 'と、貼り替えの手順が表示されます。今までの機能はそのまま動きます');
+  }
+  return lines;
+}
+
+var THEME_ADVICE_KINDS = [
+  { kind: 'empathy', label: '共感テーマ', weight: 'WEIGHT_EMPATHY' },
+  { kind: 'question', label: '問いかけテーマ', weight: 'WEIGHT_QUESTION' },
+  { kind: 'search', label: '商品の検索テーマ', weight: 'WEIGHT_PRODUCT' },
+];
+var THEME_LOW_DAYS = 7;
+
+// テーマ追加生成が必要かの判定。戻り値: { headline, details:[行] }
+//   未使用＝まだ一度も投稿に使っていない有効なテーマ。投稿比率と1日の投稿上限から「あと何日ぶんか」を概算する
+function themeAdvice_() {
+  var t = readTable_(SHEET.themes);
+  if (!t.sheet) return { headline: '', details: [] };
+  var stat = { empathy: { total: 0, unused: 0 }, question: { total: 0, unused: 0 }, search: { total: 0, unused: 0 } };
+  t.rows.forEach(function (r) {
+    var kind = labelToKey_(THEME_KIND_LABELS, r['種別']);
+    if (!kind || isDisabledCell_(r['有効'])) return;
+    if (!trimStr_(r['テーマ／ラベル']) && !trimStr_(r['キーワード（商品検索のみ）'])) return;
+    stat[kind].total++;
+    if (!(Number(r['使用回数']) > 0)) stat[kind].unused++;
+  });
+  var weights = {};
+  var sumW = 0;
+  THEME_ADVICE_KINDS.forEach(function (k) { weights[k.kind] = Math.max(0, Number(getSetting_(k.weight)) || 0); sumW += weights[k.kind]; });
+  var perDayAll = Number(getSetting_('DAILY_POST_LIMIT')) || 1;
+  var low = [];
+  var details = [];
+  THEME_ADVICE_KINDS.forEach(function (k) {
+    var s = stat[k.kind];
+    if (!weights[k.kind]) { details.push('・' + k.label + '：使いません（投稿比率が0）'); return; }
+    var perDay = sumW > 0 ? perDayAll * weights[k.kind] / sumW : 0;
+    var days = perDay > 0 ? s.unused / perDay : Infinity;
+    var sym = '✔';
+    var note = '';
+    if (s.total === 0) { sym = '✖'; note = '（テーマがありません）'; low.push(k.label); }
+    else if (s.unused === 0) { sym = '⚠'; note = '（すべて一度使い終わり、同じ話題が繰り返されます）'; low.push(k.label); }
+    else if (days < THEME_LOW_DAYS) { sym = '⚠'; note = '（あと約' + Math.max(1, Math.floor(days)) + '日ぶん）'; low.push(k.label); }
+    else note = '（あと約' + Math.floor(days) + '日ぶん）';
+    details.push(sym + ' ' + k.label + '：未使用 ' + s.unused + ' / 全 ' + s.total + '件 ' + note);
+  });
+  details.push('・目安: 未使用のテーマが' + THEME_LOW_DAYS + '日ぶんを切ったら、追加生成をおすすめします（投稿比率と1日の投稿上限から概算）');
+  var headline = low.length
+    ? '⚠ テーマ追加生成をおすすめします（' + low.join('・') + 'が残り少なめ）→「テーマ・例文 → テーマ追加生成」を押してください'
+    : '✔ テーマ追加生成は、今は不要です（未使用のテーマが' + THEME_LOW_DAYS + '日ぶん以上あります）';
+  return { headline: headline, details: details };
+}
+
 function refreshStatusSheet_() {
   var rows = [
     ['現在の状況'],
@@ -506,13 +609,28 @@ function refreshStatusSheet_() {
     [''],
     ['■ 現在の状態'],
   ];
+  var advice = [];
+  var themeInfo = { headline: '', details: [] };
+  try { advice = updateAdviceLines_(); } catch (e) { advice = ['（バージョン確認に失敗しました: ' + e.message + '）']; }
+  try { themeInfo = themeAdvice_(); } catch (e) { themeInfo = { headline: '（テーマ残数の確認に失敗しました: ' + e.message + '）', details: [] }; }
   var status = [];
   try {
     status = diagnoseLines_();
   } catch (e) {
     status = ['（診断に失敗しました: ' + e.message + '）'];
   }
+  // 「おすすめの操作」は、いま押すべきものがあるかを先頭で一目でわかるように
+  rows.splice(3, 1, ['■ おすすめの操作（最新版か・テーマ追加が必要か）']);
+  advice.forEach(function (l) { rows.push([l]); });
+  if (themeInfo.headline) rows.push([themeInfo.headline]);
+  rows.push(['']);
+  rows.push(['■ 現在の状態']);
   status.forEach(function (l) { rows.push([l]); });
+  if (themeInfo.details.length) {
+    rows.push(['']);
+    rows.push(['■ テーマの残り（未使用＝まだ一度も投稿に使っていないテーマ）']);
+    themeInfo.details.forEach(function (l) { rows.push([l]); });
+  }
   rows.push(['']);
   rows.push(['■ 次の投稿のオチの出やすさ（共感・商品あり投稿で、この確率で締め方を選びます）']);
   var ending = [];
