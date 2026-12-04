@@ -300,6 +300,11 @@ function setupTriggers() {
       b.create();
       lines.push(t.h + ':' + (t.m < 10 ? '0' + t.m : t.m));
     });
+    // 作成結果を読み直して確認する（作ったつもりで0件、を防ぐ）
+    var made = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'runScheduledPost'; }).length;
+    if (made !== times.length) {
+      throw new Error('トリガーを ' + times.length + ' 件作成しましたが、確認すると ' + made + ' 件でした。Apps Scriptの左メニュー「トリガー」画面（時計アイコン）で状態を確認してください。');
+    }
     logInfo_('定期投稿のトリガーを設定しました: 毎日 ' + lines.join(' / ') + '（Googleの仕様で、実際の実行は指定時刻の前後15分ほどずれます）');
     if (getSetting_('REFRESH_TOKEN_WEEKLY')) {
       ScriptApp.newTrigger('refreshThreadsToken').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(4).create();

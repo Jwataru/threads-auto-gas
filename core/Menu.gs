@@ -367,6 +367,11 @@ function diagnoseLines_() {
   }
   var triggers = ownTriggers_().filter(function (t) { return t.getHandlerFunction() === 'runScheduledPost'; }).length;
   ok(triggers > 0, '自動投稿のトリガー（' + triggers + '件）' + (triggers ? '' : ' → 「⑤ 自動投稿を開始」'));
+  if (!triggers) {
+    var all = ScriptApp.getProjectTriggers();
+    lines.push('・このスクリプトのトリガー総数: ' + all.length + '件' + (all.length ? '（' + all.map(function (t) { return t.getHandlerFunction(); }).join(', ') + '）' : ''));
+    lines.push('  ※「⑤」を押したのと同じGoogleアカウント・同じスプレッドシート（拡張機能→Apps Script）で診断していますか？ トリガーはアカウントごと・スクリプトごとに別管理です。');
+  }
   if (sheetsOk) {
     lines.push('・自動投稿: ' + (getSetting_('POST_ENABLED') ? 'オン' : 'オフ') + ' / 今日の実施 ' + countAutoPostsToday_() + '回（上限 ' + getSetting_('DAILY_POST_LIMIT') + '回）');
     lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE'));

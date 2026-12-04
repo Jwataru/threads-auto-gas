@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.2.0';
+var TOOL_VERSION = '1.2.1';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -20,6 +20,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 var CHANGELOG = [
+  { version: '1.2.1', schema: 2, date: '2026-12-03', note: '自動投稿の開始時にトリガーの作成結果を読み直して確認。診断でトリガー0件のとき、トリガー総数と確認ポイントを表示。シート構造の変更なし。変更: Main.gs / Menu.gs / Version.gs' },
   { version: '1.2.0', schema: 2, date: '2026-12-03', note: 'リモート読み込み（Loader.gs）方式に対応。本体を core/ に移動、入口一覧 Entry.gs を追加、必須プロパティの確認とローダー状態の表示を追加。シート構造の変更なし（マイグレーション不要）。変更: core/* 全体の配置 / Entry.gs(新規) / Menu.gs / Config.gs / Version.gs' },
   { version: '1.1.0', schema: 2, date: '2026-12-03', note: 'オチ・展開の型の多様化（Endings.gs 新規）。履歴に「オチの型」「オチ型の由来」「ツールver」列を追加（要マイグレーション）。変更: Endings.gs(新規) Prompts.gs Poster.gs History.gs Sheets.gs Config.gs Main.gs Menu.gs Version.gs' },
   { version: '1.0.0', schema: 1, date: '2026-12-02', note: '初版（Node.js版 post_once / empathy / question / generate_settings の GAS 移植）' },

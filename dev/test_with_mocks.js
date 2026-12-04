@@ -3,6 +3,8 @@
 const assert = require('assert');
 const vm = require('vm');
 const { createEnv, loadGs, loadLoader } = require('./gas_mock');
+const TVER = /TOOL_VERSION = '([\d.]+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'core', 'Version.gs'), 'utf8'))[1];
+const TVER_NEXT = TVER.replace(/\d+$/, n => String(+n + 1));
 
 // --- 偽Claude: ツール名ごとに、このツールの文面ルールを満たす出力を返す ---
 let counter = 0;
@@ -417,7 +419,7 @@ console.log('== loader');
     assert.strictEqual(L.fetches(), f0 + 1, 'manifest only when unchanged');
     assert(Date.now() - JSON.parse(L.env.props.CORE_META).fetchedAt < 60000, 'fetchedAt refreshed');
     // 開発者が push
-    L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '1.2.0'", "TOOL_VERSION = '9.9.9'")); L.remote.publish();
+    L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '" + TVER + "'", "TOOL_VERSION = '9.9.9'")); L.remote.publish();
     L.expire(); L.newExecution();
     assert(L.run('showVersion()').join('\n').includes('v9.9.9'));
     assert.strictEqual(L.gens().size, 1, 'old generation cleaned up');
@@ -428,7 +430,7 @@ console.log('== loader');
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()');
     const metaBefore = JSON.parse(L.env.props.CORE_META).gen + JSON.parse(L.env.props.CORE_META).hash;
     L.remote.down = true; L.expire(); L.newExecution();
-    assert(L.run('showVersion()').join('\n').includes('v1.2.0'), 'ran from cache');
+    assert(L.run('showVersion()').join('\n').includes('v' + TVER), 'ran from cache');
     assert(/HTTP 503/.test(L.run('loader_lastError_()')));
     L.run('menuDiagnose()'); assert(L.env.alerts[L.env.alerts.length - 1].msg.includes('最新取得に失敗'));
     L.alertsBefore = L.env.alerts.length; L.run('loaderForceRefresh()');
@@ -440,13 +442,13 @@ console.log('== loader');
 
   t('integrity: a file that does not match the manifest is rejected (cache kept)', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution();
-    L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '1.2.0'", "TOOL_VERSION = '8.8.8'")); L.remote.publish();
+    L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '" + TVER + "'", "TOOL_VERSION = '8.8.8'")); L.remote.publish();
     L.remote.corrupt = 'Poster.gs'; L.expire();
-    assert(L.run('showVersion()').join('\n').includes('v1.2.0'), 'still on cached version');
+    assert(L.run('showVersion()').join('\n').includes('v' + TVER), 'still on cached version');
     assert(/一致しません/.test(L.run('loader_lastError_()')));
     // manifest を更新し忘れた場合も同様に弾く
     L.remote.corrupt = null; L.remote.edit('Poster.gs', x => x + '\n// edited but manifest not regenerated\n'); L.expire(); L.newExecution();
-    assert(L.run('showVersion()').join('\n').includes('v1.2.0'));
+    assert(L.run('showVersion()').join('\n').includes('v' + TVER));
     assert(/一致しません/.test(L.run('loader_lastError_()')));
   });
 
@@ -515,12 +517,12 @@ console.log('== loader');
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})'); L.run('testPostEmpathy()');
     const histBefore = JSON.stringify(L.env.sheetValues('投稿履歴'));
     L.remote.edit('Config.gs', x => x.replace("  { key: 'ENDING_ENABLED'", "  { key: 'NEW_FEATURE_FLAG', section: 'advanced', label: '新機能', type: 'bool', def: true, desc: 'テスト用の新しい設定' },\n  { key: 'ENDING_ENABLED'"));
-    L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '1.2.0'", "TOOL_VERSION = '1.2.1'")); L.remote.publish();
+    L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '" + TVER + "'", "TOOL_VERSION = '" + TVER_NEXT + "'")); L.remote.publish();
     L.newExecution(); L.run('migrateAll({backup:false})');
     const keys = L.env.sheetValues('設定').map(r => r[4]);
     assert(keys.includes('NEW_FEATURE_FLAG'));
     assert.strictEqual(JSON.stringify(L.env.sheetValues('投稿履歴')), histBefore);
-    assert(L.run('showVersion()').join('\n').includes('v1.2.1'));
+    assert(L.run('showVersion()').join('\n').includes('v' + TVER_NEXT));
   });
 
   t('required properties check: missing keys are listed with how to set them; values are never shown', () => {
