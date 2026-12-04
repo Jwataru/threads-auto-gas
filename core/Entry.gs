@@ -33,5 +33,5 @@ var CORE_ENTRIES = [
   // CORE_SLOTS に「枠名: 実際の関数名」を書き、この一覧にも枠名を足す）
 ];
 
-// 予備枠の割り当て（現在は未使用）。例: { menuSlot1: 'menuNewFeature' }
-var CORE_SLOTS = {};
+// 予備枠の割り当て。menuSlot1 = 設定などを書き換えたときに「現在の状況」を更新する編集トリガーのハンドラ（statusOnEdit）
+var CORE_SLOTS = { menuSlot1: 'statusOnEdit' };

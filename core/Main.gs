@@ -170,6 +170,11 @@ function runMigration(opts) {
       logInfo_('バックアップを作成しました: ' + url);
     }
     var report = migrateSheetsCore_({});
+    try {
+      if (ensureEditTrigger_()) report.push('「現在の状況」が、設定などを書き換えたときに自動で更新されるようにしました');
+    } catch (e) {
+      report.push('⚠ 設定変更時の「現在の状況」自動更新を有効にできませんでした（権限の確認が必要かもしれません）: ' + e.message);
+    }
     if (fill) {
       var f = fillInferredEndings_({});
       report.push('過去投稿のオチ型を推定して記入: ' + f.filled + '件 / 推定できず空欄のまま ' + f.unknown + '件 / 対象外・記入済み ' + f.skipped + '件');
@@ -289,6 +294,34 @@ function ownTriggers_() {
   });
 }
 
+// 「設定」「テーマ管理」「例文」「生成設定」を書き換えたとき、「現在の状況」シートを自動で更新する（編集トリガー）
+//   ハンドラは Loader.gs の予備枠 menuSlot1（Entry.gs の CORE_SLOTS で statusOnEdit に割り当て）なので、Loader.gs の貼り替えは不要
+var STATUS_EDIT_HANDLER = 'menuSlot1';
+
+function hasEditTrigger_() {
+  return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === STATUS_EDIT_HANDLER; });
+}
+
+// 編集トリガーが無ければ作る。戻り値: true=作った / false=すでにあった
+function ensureEditTrigger_() {
+  if (hasEditTrigger_()) return false;
+  ScriptApp.newTrigger(STATUS_EDIT_HANDLER).forSpreadsheet(getSpreadsheet_()).onEdit().create();
+  return true;
+}
+
+function statusOnEdit(e) {
+  try {
+    var name = e && e.range && e.range.getSheet().getName();
+    if ([SHEET.settings, SHEET.themes, SHEET.examples, SHEET.generated].indexOf(name) === -1) return;
+    try {
+      withScriptLock_(8000, function () {
+        resetSettingsCache_();
+        refreshGuideQuietly_();
+      });
+    } catch (e2) { /* 別の処理が実行中のときは、その処理の終わりに更新される */ }
+  } catch (e3) { /* 編集の邪魔はしない */ }
+}
+
 // 「設定」シートの時刻に合わせて、トリガーを作り直す（既存の本ツールのトリガーは置き換える）
 function setupTriggers() {
   return runEntry_('トリガー設定', {}, function () {
@@ -305,6 +338,11 @@ function setupTriggers() {
     var made = ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'runScheduledPost'; }).length;
     if (made !== times.length) {
       throw new Error('トリガーを ' + times.length + ' 件作成しましたが、確認すると ' + made + ' 件でした。Apps Scriptの左メニュー「トリガー」画面（時計アイコン）で状態を確認してください。');
+    }
+    try {
+      if (ensureEditTrigger_()) logInfo_('「現在の状況」の自動更新（設定を書き換えたとき）を有効にしました');
+    } catch (e) {
+      logWarn_('設定変更時の「現在の状況」自動更新を有効にできませんでした（自動投稿には影響しません）: ' + e.message);
     }
     logInfo_('定期投稿のトリガーを設定しました: 毎日 ' + lines.join(' / ') + '（Googleの仕様で、実際の実行は指定時刻の前後15分ほどずれます）');
     if (getSetting_('REFRESH_TOKEN_WEEKLY')) {

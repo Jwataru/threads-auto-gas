@@ -367,6 +367,7 @@ function diagnoseLines_() {
   }
   var triggers = ownTriggers_().filter(function (t) { return t.getHandlerFunction() === 'runScheduledPost'; }).length;
   ok(triggers > 0, '自動投稿のトリガー（' + triggers + '件）' + (triggers ? '' : ' → 「自動投稿設定 → 自動投稿開始」'));
+  if (sheetsOk) ok(hasEditTrigger_(), '設定を書き換えたときの「現在の状況」自動更新' + (hasEditTrigger_() ? '' : ' → 「メンテナンス → 最新版にアップデート」を押すと有効になります'));
   if (!triggers) {
     var all = ScriptApp.getProjectTriggers();
     lines.push('・このスクリプトのトリガー総数: ' + all.length + '件' + (all.length ? '（' + all.map(function (t) { return t.getHandlerFunction(); }).join(', ') + '）' : ''));

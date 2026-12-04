@@ -137,7 +137,7 @@ for (const order of ['normal', 'reverse']) {
       assert.strictEqual(autos, 2, 'auto posts ' + autos);
     });
     t('trigger handler event arg is ignored', () => { run('runScheduledPost({triggerUid:"1"})'); });
-    t('setupTriggers / removeTriggers', () => { run('setupTriggers()'); assert(env.triggers.length >= 1); run('setupTriggers()'); const n = env.triggers.filter(x => x.fn === 'runScheduledPost').length; assert.strictEqual(n, 3); run('removeTriggers()'); assert.strictEqual(env.triggers.length, 0); });
+    t('setupTriggers / removeTriggers', () => { run('setupTriggers()'); assert(env.triggers.length >= 1); run('setupTriggers()'); const n = env.triggers.filter(x => x.fn === 'runScheduledPost').length; assert.strictEqual(n, 3); run('removeTriggers()'); assert(env.triggers.every(x => x.fn === 'menuSlot1'), 'only the status edit trigger remains'); });
     t('migration preserves data and adds missing columns/rows', () => {
       const sh = env.sheets['設定'].api; const n = sh.getLastRow();
       // 1行消して、買い手の値を変えておく
@@ -693,6 +693,29 @@ console.log('== loader');
     // 取得できない（キャッシュも無い）→ 断定しない
     L.remote.down = true; L.run("PropertiesService.getScriptProperties().deleteProperty('LATEST_VERSION_SEEN')"); L.run('menuSetupTriggers()'); st = status();
     assert(/最新版かどうかを確認できませんでした/.test(st) && !/✔ 最新版です/.test(st), st);
+  });
+
+  t('editing 設定 refreshes 現在の状況 through an installable edit trigger (spare slot menuSlot1; created by update / start; idempotent; other sheets ignored)', () => {
+    const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
+    const status = () => L.env.sheetValues('現在の状況').map(r => r[0]).join('\n');
+    const edit = (name) => L.run("menuSlot1({ range: { getSheet: function () { return { getName: function () { return '" + name + "'; } }; } } })");
+    L.run('runMigration({})');
+    const nTrig = () => L.env.triggers.filter(t => t.fn === 'menuSlot1').length;
+    assert.strictEqual(nTrig(), 1, 'update creates the edit trigger');
+    L.newExecution(); L.run('runMigration({})'); L.newExecution(); L.run('menuSetupTriggers()');
+    assert.strictEqual(nTrig(), 1, 'idempotent');
+    assert(L.env.triggers.some(t => t.fn === 'runScheduledPost'), 'normal triggers still created');
+    L.run('menuRemoveTriggers()'); assert.strictEqual(nTrig(), 1, 'removing auto-post triggers keeps the edit trigger');
+    assert(/✔ 設定を書き換えたときの「現在の状況」自動更新/.test(status()), status());
+    assert(/・テーマの自動追加: OFF/.test(status()));
+    const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値');
+    v.forEach((row, i) => { if (i > 0 && row[kc] === 'AUTO_APPEND_ENABLED') sh.getRange(i + 1, vc + 1).setValue(true); });
+    assert(/・テーマの自動追加: OFF/.test(status()), 'no refresh yet (editing alone does not run code in the mock)');
+    L.newExecution(); edit('投稿履歴'); assert(/・テーマの自動追加: OFF/.test(status()), 'other sheets are ignored');
+    L.newExecution(); edit('設定'); assert(/・テーマの自動追加: ON/.test(status()), 'editing 設定 refreshes the status sheet');
+    // トリガーが無い古い環境では、診断が案内を出す
+    L.env.triggers = L.env.triggers.filter(t => t.fn !== 'menuSlot1'); L.newExecution(); L.run('menuSetupTriggers()');
+    assert.strictEqual(nTrig(), 1, 'start also creates it when missing');
   });
 
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
