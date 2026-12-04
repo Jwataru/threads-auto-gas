@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.8.0';
+var TOOL_VERSION = '1.8.1';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -20,6 +20,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 var CHANGELOG = [
+  { version: '1.8.1', schema: 2, date: '2026-12-04', note: '「現在の状況」のテーマ追加生成の判定を、自動追加（設定「テーマを自動で追加する」）と同じ基準（直近の投稿で使っていないテーマが閾値以下）に統一。自動追加のON/OFFも「現在の状況」に表示。投稿比率0の種類は追加の対象外に。設定の説明文を更新（初期値はOFFのまま）。シート構造の変更なし。変更: Menu.gs / Generator.gs / Config.gs / Version.gs' },
   { version: '1.8.0', schema: 2, date: '2026-12-04', note: '「現在の状況」シートの先頭に「おすすめの操作」を追加: 最新版かどうか（GitHubの最新版と比較して、最新版です／新しい版があります を表示）、テーマ追加生成が必要か（未使用テーマの残りと、あと何日ぶんかの目安）。テーマの残り詳細も表示。シート構造の変更なし。変更: Menu.gs / Version.gs' },
   { version: '1.7.0', schema: 2, date: '2026-12-04', note: '「例文」シート: 「有効」列を廃止（全部有効）。例文枠の下に「パターンの設定」を追加し、種別ごとに A〜D の意味を自由に決められるように（初期値は A・B）。AIはその設定に沿って書き分ける。5件目以降のグレー表示を廃止。既存シートは「最新版にアップデート」で自動変換（無効だった例文は有効になる）。変更: Sheets.gs / History.gs / Generator.gs / Prompts.gs / Poster.gs / Menu.gs / Config.gs / Version.gs' },
   { version: '1.6.0', schema: 2, date: '2026-12-04', note: '「例文」シートを、種別（商品・共感・問いかけ）ごとの4枠のレイアウトに変更（色分け・5件目以降はグレー表示）。初期生成の例文を、各種別 A・B の2件ずつに。既存の例文はそのまま、空き枠が足されるだけ。シート構造（列）の変更なし。変更: Sheets.gs / Generator.gs / Prompts.gs / Config.gs / Menu.gs / Version.gs' },

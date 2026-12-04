@@ -556,50 +556,56 @@ function updateAdviceLines_() {
   return lines;
 }
 
-var THEME_ADVICE_KINDS = [
-  { kind: 'empathy', label: '共感テーマ', weight: 'WEIGHT_EMPATHY' },
-  { kind: 'question', label: '問いかけテーマ', weight: 'WEIGHT_QUESTION' },
-  { kind: 'search', label: '商品の検索テーマ', weight: 'WEIGHT_PRODUCT' },
-];
-var THEME_LOW_DAYS = 7;
-
-// テーマ追加生成が必要かの判定。戻り値: { headline, details:[行] }
-//   未使用＝まだ一度も投稿に使っていない有効なテーマ。投稿比率と1日の投稿上限から「あと何日ぶんか」を概算する
+// テーマ追加生成が必要かの判定。「自動で追加する」がオンのときに実際に追加される条件（evaluateAppend_ の auto）と同じ基準で判定する
+//   直近 RECENT_THEME_WINDOW 回の投稿で使っていない有効テーマが、閾値（MIN_UNUSED_THEMES_THRESHOLD）以下になった種類が対象
+//   戻り値: { headline, details:[行], autoLines:[行], needed:bool }
 function themeAdvice_() {
-  var t = readTable_(SHEET.themes);
-  if (!t.sheet) return { headline: '', details: [] };
-  var stat = { empathy: { total: 0, unused: 0 }, question: { total: 0, unused: 0 }, search: { total: 0, unused: 0 } };
-  t.rows.forEach(function (r) {
-    var kind = labelToKey_(THEME_KIND_LABELS, r['種別']);
-    if (!kind || isDisabledCell_(r['有効'])) return;
-    if (!trimStr_(r['テーマ／ラベル']) && !trimStr_(r['キーワード（商品検索のみ）'])) return;
-    stat[kind].total++;
-    if (!(Number(r['使用回数']) > 0)) stat[kind].unused++;
+  var out = { headline: '', details: [], autoLines: [], needed: false };
+  if (!getSheet_(SHEET.themes)) return out;
+  var auto = !!getSetting_('AUTO_APPEND_ENABLED');
+  var allRows = loadThemeRows_();
+  var active = loadActiveThemes_();
+  var lists = { empathyThemes: active.empathy, questionThemes: active.question, searchQueries: active.search };
+  var totals = {
+    empathyThemes: allRows.filter(function (r) { return r.kind === 'empathy'; }).length,
+    questionThemes: allRows.filter(function (r) { return r.kind === 'question'; }).length,
+    searchQueries: allRows.filter(function (r) { return r.kind === 'search'; }).length,
+  };
+  var kv = readGeneratedKv_();
+  var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'books';
+  var history = loadHistoryRecords_({ lastN: 1000 });
+  var ev = evaluateAppend_({ mode: 'auto', lists: lists, totals: totals, history: history, productSourceMismatch: genSource !== getSetting_('PRODUCT_SOURCE') });
+  var window = getSetting_('RECENT_THEME_WINDOW');
+  var threshold = getSetting_('MIN_UNUSED_THEMES_THRESHOLD');
+  var targetKeys = {};
+  ev.targets.forEach(function (t) { targetKeys[t.key] = true; });
+  var skipOf = {};
+  ev.skips.forEach(function (sk) { skipOf[sk.key] = sk.reason; });
+  appendKinds_().forEach(function (k) {
+    var cu = countUnused_(lists[k.key], history, k.historyKind, window);
+    var base = k.label + '：直近' + window + '回で未使用 ' + cu.unused + '件 / 有効 ' + cu.total + '件';
+    if (targetKeys[k.key]) out.details.push('⚠ ' + base + '（' + threshold + '件以下 → 追加をおすすめ）');
+    else if (/閾値/.test(skipOf[k.key] || '')) out.details.push('✔ ' + base);
+    else out.details.push('・' + k.label + '：' + (skipOf[k.key] || '追加は不要です'));
   });
-  var weights = {};
-  var sumW = 0;
-  THEME_ADVICE_KINDS.forEach(function (k) { weights[k.kind] = Math.max(0, Number(getSetting_(k.weight)) || 0); sumW += weights[k.kind]; });
-  var perDayAll = Number(getSetting_('DAILY_POST_LIMIT')) || 1;
-  var low = [];
-  var details = [];
-  THEME_ADVICE_KINDS.forEach(function (k) {
-    var s = stat[k.kind];
-    if (!weights[k.kind]) { details.push('・' + k.label + '：使いません（投稿比率が0）'); return; }
-    var perDay = sumW > 0 ? perDayAll * weights[k.kind] / sumW : 0;
-    var days = perDay > 0 ? s.unused / perDay : Infinity;
-    var sym = '✔';
-    var note = '';
-    if (s.total === 0) { sym = '✖'; note = '（テーマがありません）'; low.push(k.label); }
-    else if (s.unused === 0) { sym = '⚠'; note = '（すべて一度使い終わり、同じ話題が繰り返されます）'; low.push(k.label); }
-    else if (days < THEME_LOW_DAYS) { sym = '⚠'; note = '（あと約' + Math.max(1, Math.floor(days)) + '日ぶん）'; low.push(k.label); }
-    else note = '（あと約' + Math.floor(days) + '日ぶん）';
-    details.push(sym + ' ' + k.label + '：未使用 ' + s.unused + ' / 全 ' + s.total + '件 ' + note);
-  });
-  details.push('・目安: 未使用のテーマが' + THEME_LOW_DAYS + '日ぶんを切ったら、追加生成をおすすめします（投稿比率と1日の投稿上限から概算）');
-  var headline = low.length
-    ? '⚠ テーマ追加生成をおすすめします（' + low.join('・') + 'が残り少なめ）→「テーマ・例文 → テーマ追加生成」を押してください'
-    : '✔ テーマ追加生成は、今は不要です（未使用のテーマが' + THEME_LOW_DAYS + '日ぶん以上あります）';
-  return { headline: headline, details: details };
+  out.details.push('・目安: 直近' + window + '回の投稿で使っていないテーマが' + threshold + '件以下になった種類を、追加の対象にします（「設定」シートで変えられます）');
+  var names = ev.targets.map(function (t) { return t.label; });
+  out.needed = names.length > 0;
+  var profileChanged = !!trimStr_(kv['PROFILE_HASH']) && trimStr_(kv['PROFILE_HASH']) !== hashText_(getProfileText_());
+  var noPersona = !trimStr_(kv['PERSONA_SUMMARY']);
+  if (out.needed) {
+    out.headline = auto && !profileChanged && !noPersona
+      ? '⚠ テーマの追加が必要です（' + names.join('・') + 'が残り少なめ）→ 自動追加がオンなので、次の自動投稿のあとにAIが追加します'
+      : auto && profileChanged
+        ? '⚠ テーマの追加が必要です（' + names.join('・') + 'が残り少なめ）→ プロフィールが変更されているため自動追加は止まっています。「初期セットアップ → ④ 設定生成」をやり直してください'
+        : '⚠ テーマ追加生成をおすすめします（' + names.join('・') + 'が残り少なめ）→「テーマ・例文 → テーマ追加生成」を押してください';
+  } else {
+    out.headline = '✔ テーマ追加生成は、今は不要です（直近で使っていないテーマが十分あります）';
+  }
+  out.autoLines.push(auto
+    ? '・テーマの自動追加: ON（上の条件になると、自動投稿のあとにAIが自動で追加します。Claude APIの料金がかかります）'
+    : '・テーマの自動追加: OFF（⚠が出たら、メニューから手動で追加します。自動にしたいときは「設定」シートの「テーマを自動で追加する」を TRUE に）');
+  return out;
 }
 
 function refreshStatusSheet_() {
@@ -610,9 +616,9 @@ function refreshStatusSheet_() {
     ['■ 現在の状態'],
   ];
   var advice = [];
-  var themeInfo = { headline: '', details: [] };
+  var themeInfo = { headline: '', details: [], autoLines: [] };
   try { advice = updateAdviceLines_(); } catch (e) { advice = ['（バージョン確認に失敗しました: ' + e.message + '）']; }
-  try { themeInfo = themeAdvice_(); } catch (e) { themeInfo = { headline: '（テーマ残数の確認に失敗しました: ' + e.message + '）', details: [] }; }
+  try { themeInfo = themeAdvice_(); } catch (e) { themeInfo = { headline: '（テーマ残数の確認に失敗しました: ' + e.message + '）', details: [], autoLines: [] }; }
   var status = [];
   try {
     status = diagnoseLines_();
@@ -623,12 +629,13 @@ function refreshStatusSheet_() {
   rows.splice(3, 1, ['■ おすすめの操作（最新版か・テーマ追加が必要か）']);
   advice.forEach(function (l) { rows.push([l]); });
   if (themeInfo.headline) rows.push([themeInfo.headline]);
+  (themeInfo.autoLines || []).forEach(function (l) { rows.push([l]); });
   rows.push(['']);
   rows.push(['■ 現在の状態']);
   status.forEach(function (l) { rows.push([l]); });
   if (themeInfo.details.length) {
     rows.push(['']);
-    rows.push(['■ テーマの残り（未使用＝まだ一度も投稿に使っていないテーマ）']);
+    rows.push(['■ テーマの残り（未使用＝直近の投稿で使っていないテーマ）']);
     themeInfo.details.forEach(function (l) { rows.push([l]); });
   }
   rows.push(['']);

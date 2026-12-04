@@ -537,9 +537,14 @@ function evaluateAppend_(o) {
   var window = getSetting_('RECENT_THEME_WINDOW');
   var threshold = getSetting_('MIN_UNUSED_THEMES_THRESHOLD');
   var batch = getSetting_('APPEND_BATCH_COUNT');
+  var weightKeyOf = { empathyThemes: 'WEIGHT_EMPATHY', questionThemes: 'WEIGHT_QUESTION', searchQueries: 'WEIGHT_PRODUCT' };
   appendKinds_().forEach(function (k) {
     var cap = k.cap();
     var current = o.totals[k.key];
+    if (o.mode === 'auto' && !(Number(getSetting_(weightKeyOf[k.key])) > 0)) {
+      skips.push({ key: k.key, label: k.label, reason: '投稿比率が0のため使いません（追加不要）' });
+      return;
+    }
     if (k.key === 'searchQueries' && o.productSourceMismatch) {
       skips.push({ key: k.key, label: k.label, reason: '既存の検索テーマが別の商品取得元向けのため追加しません（「設定を生成」で作り直してください）' });
       return;

@@ -665,19 +665,24 @@ console.log('== loader');
     assert(/アップデート完了/.test(L.env.alerts[L.env.alerts.length - 1].title) && !/Loader\.gs は最新です|貼り替えてください（1分/.test(last()), last());
   });
 
-  t('status sheet: "おすすめの操作" shows latest/outdated version and whether to generate more themes (days left from unused themes)', () => {
+  t('status sheet: "おすすめの操作" shows latest/outdated version and whether to generate more themes (same rule as auto-append) plus the auto-append ON/OFF', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
     const status = () => L.env.sheetValues('現在の状況').map(r => r[0]).join('\n');
     L.run('menuSetupTriggers()');
     let st = status();
     assert(/■ おすすめの操作/.test(st) && /✔ 最新版です（ツール v[0-9.]+）/.test(st), st);
     assert(st.indexOf('■ おすすめの操作') < st.indexOf('■ 現在の状態'), 'advice comes first');
-    // 生成直後は未使用だらけ → 追加不要。テーマの残りも出る
-    assert(/✔ テーマ追加生成は、今は不要です/.test(st) && /■ テーマの残り/.test(st) && /共感テーマ：未使用 \d+ \/ 全 \d+件/.test(st), st);
-    // 共感テーマを使い切る（使用回数を入れる）→ 追加をおすすめ
-    { const sh = L.env.sheets['テーマ管理'].api; const v = L.env.sheetValues('テーマ管理'); const ci = v[0].indexOf('使用回数'); v.forEach((row, i) => { if (i > 0 && row[v[0].indexOf('種別')] === '共感') sh.getRange(i + 1, ci + 1).setValue(2); }); }
-    L.run('menuSetupTriggers()'); st = status();
-    assert(/⚠ テーマ追加生成をおすすめします（共感テーマが残り少なめ）/.test(st) && /⚠ 共感テーマ：未使用 0 \//.test(st) && /✔ 問いかけテーマ/.test(st), st);
+    // 生成直後は使っていないテーマだらけ → 追加不要。テーマの残りと自動追加の状態（初期はOFF）も出る
+    assert(/✔ テーマ追加生成は、今は不要です/.test(st) && /■ テーマの残り/.test(st) && /共感テーマ：直近\d+回で未使用 \d+件 \/ 有効 \d+件/.test(st), st);
+    assert(/・テーマの自動追加: OFF/.test(st) && /「テーマを自動で追加する」を TRUE に/.test(st), st);
+    // 閾値を上げて「残り少ない」状態にする → 追加をおすすめ（OFF のときは手動の案内）
+    const setSetting = (key, val) => { const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値'); v.forEach((row, i) => { if (i > 0 && row[kc] === key) sh.getRange(i + 1, vc + 1).setValue(val); }); };
+    setSetting('MIN_UNUSED_THEMES_THRESHOLD', 100); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
+    assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「テーマ・例文 → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
+    // 自動追加を ON → 「自動で追加します」の表示に変わる
+    setSetting('AUTO_APPEND_ENABLED', true); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
+    assert(/⚠ テーマの追加が必要です（.*）→ 自動追加がオンなので、次の自動投稿のあとにAIが追加します/.test(st) && /・テーマの自動追加: ON/.test(st), st);
+    setSetting('AUTO_APPEND_ENABLED', false); setSetting('MIN_UNUSED_THEMES_THRESHOLD', 5); L.newExecution();
     // 配布元に新しい版がある → 更新を促す
     L.remote.edit('Version.gs', t => t.replace(/TOOL_VERSION = '[0-9.]+'/, "TOOL_VERSION = '9.9.0'")); L.remote.publish();
     L.run("PropertiesService.getScriptProperties().deleteProperty('LATEST_VERSION_SEEN')"); L.run('menuSetupTriggers()'); st = status();
