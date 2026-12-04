@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.3.0",
+  "coreVersion": "1.3.1",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "8d127ad1702c86b41a0a9b816512b3427855f344913525ec58438e63791a8335",
+  "hash": "a11a052609f05c20feb4beb0634908807d5ba176e5bc5848971f7d9a0ee5c95d",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 3212,
-      "sha256": "214bda50ec4ec82d40b91b7f2ce03afc7b711fd482838b9d4b9efc46136dcb81"
+      "bytes": 3643,
+      "sha256": "8da6a0e7eeb9d6257e9bd0a4a9d701b701804f4d9cef1060e86eaef3bc13de6a"
     },
     {
       "name": "Entry.gs",
@@ -32,8 +32,8 @@
     },
     {
       "name": "Sheets.gs",
-      "bytes": 34190,
-      "sha256": "41a2d2bc5aa61f0df22c5d660d48ea860242c453e55d5c04d0b015a28e8c1a66"
+      "bytes": 36964,
+      "sha256": "34f7f785f500719b66d3de5a0aac56d78bdc1bd8d7782a44f5da21a58548e3d4"
     },
     {
       "name": "Prompts.gs",

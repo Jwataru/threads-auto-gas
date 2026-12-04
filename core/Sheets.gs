@@ -159,6 +159,34 @@ function ensureHeaders_(sheet, headers) {
   return added;
 }
 
+// チェックボックス（未チェック＝false）だけが入っている行は「空行」とみなす。
+// 実機の Google スプレッドシートでは、チェックボックスを設定した空のセルも「値あり」として getLastRow に数えられるため
+function rowIsBlank_(values) {
+  for (var i = 0; i < values.length; i++) {
+    var v = values[i];
+    if (v !== '' && v !== null && v !== false) return false;
+  }
+  return true;
+}
+
+// 実際にデータがある最後の行（チェックボックスだけの行は数えない）。無ければ 1（見出し行）
+function lastDataRow_(sheet) {
+  var last = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (last < 2 || lastCol < 1) return 1;
+  var CHUNK = 200;
+  var end = last;
+  while (end >= 2) {
+    var start = Math.max(2, end - CHUNK + 1);
+    var values = sheet.getRange(start, 1, end - start + 1, lastCol).getValues();
+    for (var i = values.length - 1; i >= 0; i--) {
+      if (!rowIsBlank_(values[i])) return start + i;
+    }
+    end = start - 1;
+  }
+  return 1;
+}
+
 // 表を読む。rows は { 見出し名: 値, _row: シート上の行番号 } の配列（空行は除く）
 //   opts.lastN: 末尾からこの行数だけ読む（履歴の高速化）
 function readTable_(name, opts) {
@@ -175,8 +203,7 @@ function readTable_(name, opts) {
     if (opts.lastN && lastRow - 1 > opts.lastN) startRow = lastRow - opts.lastN + 1;
     var values = sheet.getRange(startRow, 1, lastRow - startRow + 1, lastCol).getValues();
     for (var i = 0; i < values.length; i++) {
-      var empty = values[i].every(function (v) { return v === '' || v === null; });
-      if (empty) continue;
+      if (rowIsBlank_(values[i])) continue;
       var obj = { _row: startRow + i };
       for (var c = 0; c < headers.length; c++) if (headers[c]) obj[headers[c]] = values[i][c];
       rows.push(obj);
@@ -216,7 +243,7 @@ function appendObjects_(name, objs) {
       return v;
     });
   });
-  var start = sheet.getLastRow() + 1;
+  var start = lastDataRow_(sheet) + 1;
   ensureRowCapacity_(sheet, start + arr.length - 1);
   applyColumnFormats_(sheet, start, arr.length, headers, schema);
   sheet.getRange(start, 1, arr.length, headers.length).setValues(arr);
@@ -239,6 +266,36 @@ function rewriteTable_(name, objs) {
   ensureRowCapacity_(sheet, 1 + arr.length);
   applyColumnFormats_(sheet, 2, arr.length, headers, schema);
   sheet.getRange(2, 1, arr.length, headers.length).setValues(arr);
+}
+
+// 空行（チェックボックスだけの行）を取り除き、データを2行目から詰める。すでに詰まっていれば何もしない。戻り値: 詰めた行数
+// （v1.3.0 までは、設定生成のたびにチェックボックスだけの行が「手入力の行」として残り、実データが 1000 行目より下に押し出される不具合があった）
+// 安全のため、先に新しい位置へ書き込んでから、余った古い行だけを消す
+function compactTable_(name) {
+  var t = readTable_(name);
+  if (!t.sheet || !t.rows.length) return 0;
+  var tight = t.rows.every(function (r, i) { return r._row === i + 2; });
+  if (tight) return 0;
+  var schema = getSheetSchemas_()[name];
+  var sheet = t.sheet;
+  var lastCol = sheet.getLastColumn();
+  var headers = t.headers;
+  var arr = t.rows.map(function (o) {
+    var line = [];
+    for (var c = 0; c < lastCol; c++) {
+      var h = headers[c];
+      var v = h && o[h] !== undefined && o[h] !== null ? o[h] : '';
+      line.push(v);
+    }
+    return line;
+  });
+  var oldLast = sheet.getLastRow();
+  ensureRowCapacity_(sheet, 1 + arr.length);
+  applyColumnFormats_(sheet, 2, arr.length, headers, schema);
+  sheet.getRange(2, 1, arr.length, lastCol).setValues(arr);
+  var rest = oldLast - (1 + arr.length);
+  if (rest > 0) sheet.getRange(2 + arr.length, 1, rest, lastCol).clearContent();
+  return arr.length;
 }
 
 // 1列だけを更新する（行番号つき）。values は [{row, value}]
@@ -421,7 +478,7 @@ function syncSettingsRows_() {
   });
   if (toAdd.length) {
     // 値の列はテキスト書式にしてから書く（「8:00」が時刻に化けるのを防ぐ）。bool は checkbox にするので後で上書き
-    var start = sheet.getLastRow() + 1;
+    var start = lastDataRow_(sheet) + 1;
     ensureRowCapacity_(sheet, start + toAdd.length - 1);
     sheet.getRange(start, col['値'] + 1, toAdd.length, 1).setNumberFormat('@');
     appendObjects_(name, toAdd);
@@ -610,6 +667,11 @@ function migrateSheetsCore_(opts) {
     '見出しの追加: テーマ管理 ' + th.addedHeaders.length + ' / 例文 ' + ex.addedHeaders.length + ' / 投稿履歴 ' + hi.addedHeaders.length + ' / ログ ' + lg.added.length
   );
   syncProfileSamplesSheet_();
+  // 空行（チェックボックスだけの行）で押し下げられたデータを詰める（詰まっていれば何もしない）
+  [SHEET.themes, SHEET.examples].forEach(function (n) {
+    var moved = compactTable_(n);
+    if (moved) report.push('「' + n + '」: 空行を取り除き、' + moved + '行を上に詰めました');
+  });
 
   // 未適用の移行を順番に（途中で失敗したら、そこまでの適用済みバージョンを記録して止める）
   var applied = before;

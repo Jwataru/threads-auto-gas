@@ -536,6 +536,36 @@ console.log('== loader');
     assert(/✔ APIキー・トークン/.test(msg) && !/未設定のキーがあります/.test(msg) && !/v-ANTHROPIC/.test(msg));
   });
 
+  t('themes/examples sheets: checkbox-only rows are not data (real Sheets counts them in getLastRow); regeneration keeps data at the top; legacy pushed-down data is compacted', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    assert(env.sheets['テーマ管理'].api.getLastRow() > 500, 'mock reproduces the real getLastRow inflation');
+    assert(run('refreshSettings({confirm:false})').saved);
+    const rowsInfo = () => JSON.parse(run("JSON.stringify(['テーマ管理','例文'].map(function (n) { var t = readTable_(n); return { n: t.rows.length, first: t.rows.length ? t.rows[0]._row : 0, last: t.rows.length ? t.rows[t.rows.length - 1]._row : 0, blank: t.rows.filter(function (r) { return !String(r['テーマ／ラベル'] || r['本文（親投稿・つぶやき）'] || '').trim(); }).length }; }))"));
+    let info = rowsInfo();
+    assert.strictEqual(info[0].blank + info[1].blank, 0, 'no blank (checkbox-only) rows are treated as data');
+    assert.strictEqual(info[0].first, 2, 'themes start at row 2'); assert.strictEqual(info[0].last, 1 + info[0].n, 'themes are contiguous');
+    assert.strictEqual(info[1].first, 2); assert.strictEqual(info[1].last, 1 + info[1].n);
+    const before = info.map(x => x.n);
+    assert(run('refreshSettings({confirm:false, fresh:true})').saved);
+    info = rowsInfo();
+    assert.strictEqual(info[0].blank + info[1].blank, 0, 'no phantom rows after regeneration');
+    assert.strictEqual(info[0].first, 2); assert.strictEqual(info[0].last, 1 + info[0].n, 'still contiguous after regeneration');
+    assert(info[0].n <= before[0] + 5 && info[0].n >= before[0] - 5, 'no phantom rows accumulate: ' + before[0] + ' -> ' + info[0].n);
+    assert.strictEqual(run('appendObjects_(SHEET.themes, [{ \'有効\': true, \'種別\': \'共感\', \'テーマ／ラベル\': \'追記テスト\' }]); lastDataRow_(getSheet_(SHEET.themes))'), 2 + info[0].n);
+    // 旧版で押し下げられた状態を再現 → マイグレーションで詰める（データは失われない）
+    const n = rowsInfo()[0].n;
+    run("(function () { var t = readTable_(SHEET.themes); var sh = t.sheet; var k = t.rows.length; var lc = sh.getLastColumn(); var v = sh.getRange(2, 1, k, lc).getValues(); sh.getRange(2, 1, sh.getLastRow() - 1, lc).clearContent(); ensureRowCapacity_(sh, 1200); sh.getRange(1001, 1, k, lc).setValues(v); })()");
+    assert.strictEqual(rowsInfo()[0].first, 1001, 'legacy state reproduced');
+    const texts = JSON.parse(run("JSON.stringify(readTable_(SHEET.themes).rows.map(function (r) { return r['テーマ／ラベル']; }))"));
+    const rep = run('runMigration({}).report.join("\\n")');
+    assert(/空行を取り除き/.test(rep), rep);
+    info = rowsInfo();
+    assert.strictEqual(info[0].first, 2); assert.strictEqual(info[0].n, n);
+    assert.deepStrictEqual(JSON.parse(run("JSON.stringify(readTable_(SHEET.themes).rows.map(function (r) { return r['テーマ／ラベル']; }))")), texts, 'content and order preserved');
+    assert(!/空行を取り除き/.test(run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
+  });
+
   t('menu is compact: one update item, no preview / loader / property-check items; diagnosis refreshes automatically after operations', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
     L.run('onOpen()');
