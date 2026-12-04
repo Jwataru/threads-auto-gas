@@ -85,7 +85,7 @@ function normalizeSingle_(obj) {
   if (!obj || typeof obj.text !== 'string') throw new Error('text が文字列で含まれていません');
   return {
     scene: typeof obj.scene === 'string' ? obj.scene.trim() : '',
-    pattern: obj.pattern === 'A' || obj.pattern === 'B' ? obj.pattern : '',
+    pattern: ['A', 'B', 'C', 'D'].indexOf(obj.pattern) !== -1 ? obj.pattern : '',
     text: unescapeNewlines_(obj.text),
   };
 }
@@ -277,7 +277,7 @@ function normalizeCopy_(obj) {
   return {
     scene: typeof obj.scene === 'string' ? obj.scene.trim() : '',
     stance: obj.stance === 'experience' || obj.stance === 'considering' ? obj.stance : '',
-    pattern: obj.pattern === 'A' || obj.pattern === 'B' ? obj.pattern : '',
+    pattern: ['A', 'B', 'C', 'D'].indexOf(obj.pattern) !== -1 ? obj.pattern : '',
     parentText: unescapeNewlines_(obj.parentText),
     replyText: unescapeNewlines_(obj.replyText),
   };

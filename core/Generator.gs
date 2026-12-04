@@ -61,7 +61,7 @@ function normalizeThemesPart_(obj) {
 function normalizePersonaPart_(obj) {
   if (!obj || typeof obj !== 'object') throw new Error('設定オブジェクトではありません');
   var s = function (v) { return typeof v === 'string' ? unescapeNewlines_(v) : ''; };
-  var pat = function (v) { return v === 'A' || v === 'B' ? v : ''; };
+  var pat = function (v) { return PATTERN_LETTERS.indexOf(v) !== -1 ? v : ''; };
   return {
     personaSummary: typeof obj.personaSummary === 'string' ? obj.personaSummary.trim() : '',
     productExamples: (Array.isArray(obj.productExamples) ? obj.productExamples : []).map(function (e) {
@@ -101,7 +101,8 @@ function validateExamples_(productExamples, empathyExamples, questionExamples) {
   var claim = getSetting_('CLAIM_OWN_EXPERIENCE');
   var casual = getSetting_('ENFORCE_CASUAL_TONE');
   var banned = getSetting_('BANNED_PHRASES');
-  var perKind = INTERNAL.EXAMPLES_PER_KIND;
+  var defs = loadPatternDefs_();
+  var letters = function (kind) { return Object.keys(defs[kind]).sort(); };
   var issues = [];
   var soft = []; // 注意レベル（最終試行でも直らなければ警告つきで保存を許す）
 
@@ -121,10 +122,10 @@ function validateExamples_(productExamples, empathyExamples, questionExamples) {
 
   var needStances = claim ? ['experience', 'considering'] : ['considering'];
   var usable = productExamples.filter(function (e) { return needStances.indexOf(e.stance) !== -1; });
-  if (usable.length < perKind) issues.push('productExamples が足りません（' + needStances.join('/') + ' で ' + perKind + ' 件以上）');
-  var needBoth = perKind >= 2;
   var has = function (arr, p) { return arr.some(function (e) { return e.pattern === p; }); };
-  if (needBoth && (!has(usable, 'A') || !has(usable, 'B'))) issues.push('productExamples にパターンA・Bの両方を含めてください');
+  var lackOf = function (arr, kind) { return letters(kind).filter(function (p) { return !has(arr, p); }); };
+  if (usable.length < letters('product').length) issues.push('productExamples が足りません（' + needStances.join('/') + ' で ' + letters('product').length + ' 件以上）');
+  if (lackOf(usable, 'product').length) issues.push('productExamples にパターン' + letters('product').join('・') + 'を1件ずつ含めてください（足りない: ' + lackOf(usable, 'product').join('・') + '）');
   productExamples.forEach(function (e, i) {
     if (!claim && e.stance === 'experience') issues.push('productExamples[' + i + '] は体験ベースです。検討ベース（considering）だけにしてください');
     check('productExamples[' + i + '].parentText', e.parentText, L.hardMax);
@@ -135,12 +136,12 @@ function validateExamples_(productExamples, empathyExamples, questionExamples) {
     }
   });
 
-  if (empathyExamples.length < perKind) issues.push('empathyExamples が足りません（' + perKind + ' 件以上）');
-  if (needBoth && (!has(empathyExamples, 'A') || !has(empathyExamples, 'B'))) issues.push('empathyExamples にパターンA・Bの両方を含めてください');
+  if (empathyExamples.length < letters('empathy').length) issues.push('empathyExamples が足りません（' + letters('empathy').length + ' 件以上）');
+  if (lackOf(empathyExamples, 'empathy').length) issues.push('empathyExamples にパターン' + letters('empathy').join('・') + 'を1件ずつ含めてください（足りない: ' + lackOf(empathyExamples, 'empathy').join('・') + '）');
   empathyExamples.forEach(function (e, i) { check('empathyExamples[' + i + '].text', e.text, L.hardMax); });
 
-  if (questionExamples.length < perKind) issues.push('questionExamples が足りません（' + perKind + ' 件以上）');
-  if (needBoth && (!has(questionExamples, 'A') || !has(questionExamples, 'B'))) issues.push('questionExamples にパターンA・Bの両方を含めてください');
+  if (questionExamples.length < letters('question').length) issues.push('questionExamples が足りません（' + letters('question').length + ' 件以上）');
+  if (lackOf(questionExamples, 'question').length) issues.push('questionExamples にパターン' + letters('question').join('・') + 'を1件ずつ含めてください（足りない: ' + lackOf(questionExamples, 'question').join('・') + '）');
   questionExamples.forEach(function (e, i) {
     var name = 'questionExamples[' + i + '].text';
     check(name, e.text, L.hardMax);
@@ -379,17 +380,17 @@ function saveGeneratedSettings_(data) {
 
   // ---- 例文（ペルソナを作り直したときだけ入れ替える。手動の行は残す）
   if (data.persona) {
-    var exTable = readTable_(SHEET.examples);
-    var keepEx = exTable.rows.filter(function (r) { return !isAiSource_(r['追加元']) && str_(r['本文（親投稿・つぶやき）']).trim(); });
+    var exTable = readExampleRows_();
+    var keepEx = exTable.examples.filter(function (r) { return !isAiSource_(r['追加元']) && str_(r['本文（親投稿・つぶやき）']).trim(); });
     var rows = [];
     data.persona.productExamples.forEach(function (e) {
-      rows.push({ '有効': true, '種別': EXAMPLE_KIND_LABELS.product, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': e.stance, '本文（親投稿・つぶやき）': e.parentText, '子投稿（商品のみ）': e.replyText, '追加元': SOURCE_INITIAL });
+      rows.push({ '種別': EXAMPLE_KIND_LABELS.product, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': e.stance, '本文（親投稿・つぶやき）': e.parentText, '子投稿（商品のみ）': e.replyText, '追加元': SOURCE_INITIAL });
     });
     data.persona.empathyExamples.forEach(function (e) {
-      rows.push({ '有効': true, '種別': EXAMPLE_KIND_LABELS.empathy, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': '', '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
+      rows.push({ '種別': EXAMPLE_KIND_LABELS.empathy, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': '', '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
     });
     data.persona.questionExamples.forEach(function (e) {
-      rows.push({ '有効': true, '種別': EXAMPLE_KIND_LABELS.question, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': '', '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
+      rows.push({ '種別': EXAMPLE_KIND_LABELS.question, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': '', '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
     });
     writeExampleSlots_(keepEx.concat(rows));
   }

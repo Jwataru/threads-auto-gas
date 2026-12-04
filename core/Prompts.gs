@@ -110,7 +110,7 @@ var EXAMPLE_PRODUCT_ITEM = {
   properties: {
     scene: { type: 'string', description: '例の日常シーン・悩み（短い一文）' },
     stance: { type: 'string', enum: ['experience', 'considering'] },
-    pattern: { type: 'string', enum: ['A', 'B'] },
+    pattern: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: '指示された「パターンの設定」のうち、この例で使った型の記号' },
     parentText: { type: 'string', description: '親投稿の例（商品名・URLなし。改行可）' },
     replyText: { type: 'string', description: '子投稿の例（商品名・URLなし。改行可）' },
   },
@@ -120,7 +120,7 @@ var EXAMPLE_QUESTION_ITEM = {
   type: 'object',
   properties: {
     scene: { type: 'string', description: '例の話題（短い一文）' },
-    pattern: { type: 'string', enum: ['A', 'B'] },
+    pattern: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: '指示された「パターンの設定」のうち、この例で使った型の記号' },
     text: { type: 'string', description: '問いかけ投稿の例（前半は自分の状況、最後は柔らかい表現の質問。改行・空行可）。必須: アカウントの雰囲気に合う絵文字（☺️🙏🔥💪 など）を1〜2個含める／最後の行は「〜ですか？」「〜教えてほしいです🙏」で終える／自分の家族・身内を他人行儀な呼び方で書かない' },
   },
   required: ['scene', 'pattern', 'text'],
@@ -129,7 +129,7 @@ var EXAMPLE_EMPATHY_ITEM = {
   type: 'object',
   properties: {
     scene: { type: 'string', description: '例の日常シーン（短い一文）' },
-    pattern: { type: 'string', enum: ['A', 'B'] },
+    pattern: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: '指示された「パターンの設定」のうち、この例で使った型の記号' },
     text: { type: 'string', description: 'つぶやきの例（改行・空行可）' },
   },
   required: ['scene', 'pattern', 'text'],
@@ -148,7 +148,7 @@ function getProductCopyTool_() {
           enum: getSetting_('CLAIM_OWN_EXPERIENCE') ? ['experience', 'considering'] : ['considering'],
           description: '親投稿と子投稿で一貫させるスタンス。experience=体験ベース / considering=検討ベース（これから探している・取り入れたい）',
         },
-        pattern: { type: 'string', enum: ['A', 'B'], description: 'A=悩み・課題→前向きな着地 / B=前向きな出来事・ちょっとした喜びや気づき' },
+        pattern: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: 'システムプロンプトのパターン設定のうち、この投稿で使った型の記号' },
         parentText: { type: 'string', description: '親投稿の本文（改行可）' },
         replyText: { type: 'string', description: '子投稿のコメント本文（URLなし・改行可）' },
       },
@@ -164,7 +164,7 @@ var EMPATHY_TWEET_TOOL = {
     type: 'object',
     properties: {
       scene: { type: 'string', description: 'このつぶやきの日常シーン（短い一文）' },
-      pattern: { type: 'string', enum: ['A', 'B'], description: 'A=悩み・課題→ちょっとした救い / B=前向きな出来事・ちょっとした喜びや気づき' },
+      pattern: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: 'システムプロンプトのパターン設定のうち、この投稿で使った型の記号' },
       text: { type: 'string', description: 'つぶやき本文（改行・空行可）' },
     },
     required: ['scene', 'pattern', 'text'],
@@ -178,7 +178,7 @@ var QUESTION_TWEET_TOOL = {
     type: 'object',
     properties: {
       scene: { type: 'string', description: 'この問いかけの話題・場面（短い一文）' },
-      pattern: { type: 'string', enum: ['A', 'B'], description: 'A=二択・選択式など一言で答えられる質問 / B=やり方・工夫・体験を聞く自由回答の質問' },
+      pattern: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: 'システムプロンプトのパターン設定のうち、この投稿で使った型の記号' },
       text: { type: 'string', description: '投稿本文（改行・空行可）。前半は自分の状況（ペルソナの口調）、最後の一文は柔らかい表現のフォロワーへの質問（または「教えてほしいです🙏」）' },
     },
     required: ['scene', 'pattern', 'text'],
@@ -285,6 +285,21 @@ function getSearchQueryRules_(productSource) {
   return null;
 }
 
+// 「例文」シートの「パターンの設定」から、プロンプトに入れるパターン一覧を作る
+function patternPromptLines_(kind, forWhat) {
+  var defs = loadPatternDefs_()[kind];
+  var keys = Object.keys(defs).sort();
+  return '- 次のパターン（' + keys.join('・') + '）のどれか（' + forWhat + 'に合うもの）で書く。pattern には選んだ記号を入れる\n' +
+    keys.map(function (k) { return '  - パターン' + k + '（' + defs[k] + '）\n'; }).join('');
+}
+
+// 設定生成プロンプト用: 定義済みパターンの記号と意味
+function patternGenInfo_(kind) {
+  var defs = loadPatternDefs_()[kind];
+  var keys = Object.keys(defs).sort();
+  return { keys: keys, text: keys.map(function (k) { return 'パターン' + k + '=' + defs[k]; }).join(' / ') };
+}
+
 // part: 'persona'（ペルソナ＋例文）/ 'themes'（テーマ）
 function buildSettingsSystemPrompt_(o) {
   var part = o.part || 'persona';
@@ -322,11 +337,12 @@ function buildSettingsSystemPrompt_(o) {
   var experienceRule = claimOwnExperience
     ? '- 使用体験を書く運用（体験ベース）も許可されている。ただしプロフィールに書かれていない事実は足さない'
     : '- 「買ってよかった」「実際に使った・買った」「本音レポ」のような体験談を書くよう指示しない。商品は「気になってる」「候補にしてる」など検討ベースで紹介する運用なので、体験を装う書き方を促さない（プロフィール文に体験談の表現があっても、それをペルソナに持ち込まない）';
-  var patternNote = examplesPerKind >= 2 ? 'パターンAとBを1件ずつ（話の型を変えて、2件が似た内容にならないようにする）' : 'パターンはA・Bどちらでもよい';
-  var patternCount = examplesPerKind + ' 件（' + patternNote + '）';
+  var pg = { product: patternGenInfo_('product'), empathy: patternGenInfo_('empathy'), question: patternGenInfo_('question') };
+  var noteOf = function (k) { return 'パターン' + pg[k].keys.join('・') + 'を1件ずつ（話の型を変えて、似た内容にならないようにする）'; };
+  var countOf = function (k) { return pg[k].keys.length + ' 件（' + noteOf(k) + '）'; };
   var stanceKinds = claimOwnExperience
-    ? '体験ベース（stance=experience）と検討ベース（stance=considering）を、' + examplesPerKind + ' 件ずつ（' + patternNote + '）'
-    : '検討ベース（stance=considering）のみ ' + examplesPerKind + ' 件（' + patternNote + '）';
+    ? '体験ベース（stance=experience）と検討ベース（stance=considering）の両方を含め、' + countOf('product') + '（各パターンのスタンスは商品に合わせて割り振る）'
+    : '検討ベース（stance=considering）のみ ' + countOf('product');
   var questionToneBullets = casual
     ? '- 前半（自分の日常・状況の共有）はスマホで打ったような飾らない独り言口調（タメ口）。自分の具体例（「うちは〇〇なんだけど」）や2択を軽く添える\n  - 最後の一文（フォロワーへの問いかけ）だけを、初見の人も返信しやすい柔らかい敬語にする（例: 「〜ですか？」「〜してますか？」「〜教えてほしいです🙏」）。呼びかけにタメ口（「〜どんなとき？」「〜してる？」）は使わない。質問は1つだけ'
     : '- 全体をペルソナ・プロフィールの口調（丁寧語でもよい）で書く。自分の具体例や2択を軽く添える\n  - 最後の一文（フォロワーへの問いかけ）は、初見の人も返信しやすい柔らかい表現にする（例: 「〜ですか？」「〜してますか？」「〜教えてほしいです🙏」）。質問は1つだけ';
@@ -342,16 +358,16 @@ function buildSettingsSystemPrompt_(o) {
     '【productExamples / empathyExamples / questionExamples（文面の Few-shot 例）】\n' +
     '- 実際の投稿文を書くAIに見せる手本。題材・語彙・口調はプロフィールのジャンル・ターゲットに合わせて作る（他ジャンルの話題を混ぜない）\n' +
     '- productExamples: 商品あり投稿の「親投稿(parentText)＋子投稿(replyText)」の例。' + stanceKinds + '\n' +
-    '  - parentText: ' + postLimits.targetMin + '〜' + postLimits.targetMax + '文字程度（空行は数えない）。意味のまとまりごとに空行を' + postLimits.blankLinesMin + '〜' + postLimits.blankLinesMax + '箇所。商品名・価格・URLは書かない。パターンA=悩み・課題から入り前向きに着地 / パターンB=前向きな出来事・ちょっとした喜びや気づき\n' +
+    '  - parentText: ' + postLimits.targetMin + '〜' + postLimits.targetMax + '文字程度（空行は数えない）。意味のまとまりごとに空行を' + postLimits.blankLinesMin + '〜' + postLimits.blankLinesMax + '箇所。商品名・価格・URLは書かない。パターンの意味: ' + pg.product.text + '\n' +
     '  - replyText: 親投稿を受けた1〜2行の一言。リンクへ促す言い回し（末尾の👇は任意）。商品名・URLは書かない。親投稿とスタンス（体験／検討）を一致させる。検討ベースなら「候補にしてる」「〜してくれそう」、体験ベースなら「使ってる」「読んでる」の系統\n' +
     '  - 検討ベース（considering）では「試してみた・使ってみた・楽になった・効果があった」のような使用結果の断定を書かない\n' +
-    '- empathyExamples: 商品に触れない共感つぶやき。' + patternCount + '。' + postLimits.targetMin + '〜' + postLimits.targetMax + '文字程度、空行' + postLimits.blankLinesMin + '〜' + postLimits.blankLinesMax + '箇所\n' +
+    '- empathyExamples: 商品に触れない共感つぶやき。' + countOf('empathy') + '。パターンの意味: ' + pg.empathy.text + '。' + postLimits.targetMin + '〜' + postLimits.targetMax + '文字程度、空行' + postLimits.blankLinesMin + '〜' + postLimits.blankLinesMax + '箇所\n' +
     '- questionExamples: 返信での会話を促す問いかけ投稿。次のルールをすべて満たす手本にする\n' +
     '  ' + questionToneBullets + '\n' +
     '  - 抽象的な質問だけで終わらせず、1秒で返信を思いつける聞き方にする\n' +
     '  - 絵文字はアカウントの雰囲気に合うもの（例: ☺️🙏🔥💪☕️😂 など。ペルソナ・プロフィールのジャンルに合うものを選ぶ）を1〜' + postLimits.maxEmoji + '個、文末や感情の乗る箇所に自然に入れる\n' +
     '  - 自分の家族・身内・仲間など身近な人を、他人行儀な言葉で書かない（例: 自分の家族を「ご家族」「ご主人」のように他人行儀に書く。プロフィールの立場や年齢に合った、自分ごとの自然な呼び方にする）\n' +
-    '  - パターンA=二択・選択式など一言で答えられる質問 / パターンB=やり方・工夫・体験を聞く質問。' + patternCount + '、' + postLimits.targetMin + '〜' + postLimits.targetMax + '文字程度、空行' + postLimits.blankLinesMin + '〜' + postLimits.blankLinesMax + '箇所\n' +
+    '  - ' + countOf('question') + '。パターンの意味: ' + pg.question.text + '。' + postLimits.targetMin + '〜' + postLimits.targetMax + '文字程度、空行' + postLimits.blankLinesMin + '〜' + postLimits.blankLinesMax + '箇所\n' +
     '  - 「コメントください」「いいね・フォローして」のような依頼文は入れない\n' +
     '- 例どうしで書き出し・場面・文末を変える。宣伝文句（今日のおすすめ・ぜひチェック・必見）、ハッシュタグ、感嘆符の連発は使わない。絵文字は多くて' + postLimits.maxEmoji + '個';
   var personaNote = '【今回の依頼】検索テーマ・共感テーマ・問いかけテーマは別の依頼で作るため、今回は作らない・提出しない。personaSummary / productExamples / empathyExamples / questionExamples だけを提出する。';
@@ -528,7 +544,7 @@ function buildProductSystemPrompt_(o) {
   var claim = o.claimOwnExperience;
   var stanceRule = claim
     ? '- stance は "experience"（体験ベース）か "considering"（検討ベース）のどちらか。商品の内容に合うほうをAIが選ぶ'
-    : '- 今回は体験談を書かない設定。stance は必ず "considering"（検討ベース）にする。「読んだ・使った・試した・見た」という、その商品に関する体験は書かない。「楽になった」「変化があった」「試してみた」「使ってみた」「読んでみた」「刺さった」「買ってよかった」のような、その商品を使った結果の断定も使わない。パターンAの着地は「試してみようかな」「楽になりそう」のように期待で終える';
+    : '- 今回は体験談を書かない設定。stance は必ず "considering"（検討ベース）にする。「読んだ・使った・試した・見た」という、その商品に関する体験は書かない。「楽になった」「変化があった」「試してみた」「使ってみた」「読んでみた」「刺さった」「買ってよかった」のような、その商品を使った結果の断定も使わない。悩みから前向きに着地するパターンの着地は「試してみようかな」「楽になりそう」のように期待で終える';
 
   return (
     o.persona + '\n' +
@@ -546,16 +562,16 @@ function buildProductSystemPrompt_(o) {
     stanceRule + '\n' +
     '- experience（体験ベース）: 親投稿で「使った・読んだ・反応があった」という体験エピソードを書いたら、子投稿も同じ体験ベースの現在形・過去形でつなぐ。「気になってる」「よさそう」「候補」など未購入の表現は混ぜない\n' +
     '- considering（検討ベース）: 親投稿で「これから探してる・取り入れたい」という検討エピソードを書いたら、子投稿は「候補にしてるのがこれ👇」「〜なところがよさそう」とつなぐ。「読んでる」「使ってる」「リピート」など体験の表現は混ぜない\n' +
-    '- パターンBでも considering の場合は、前向きな場面のあとに、これから探す・取り入れたい気持ちにつなげる\n\n' +
+    '- どのパターンでも considering の場合は、親投稿の最後は、これから探す・取り入れたい気持ちにつなげる\n\n' +
     '【scene（抽出したシーン）】\n' +
     '- 商品のテーマに直結する日常シーン・悩みを、短い一文で書く\n\n' +
     '【parentText（親投稿）】\n' +
     '- ' + L.targetMin + '〜' + L.targetMax + '文字程度（空行は数えない）\n' +
     '- 意味のまとまりごとに空行（改行2つ）を' + L.blankLinesMin + '〜' + L.blankLinesMax + '箇所入れて、スマホで読みやすくする\n' +
     '- 商品名・価格・URLは書かない。商品のテーマ・ジャンルには自然に触れてよい\n' +
-    '- 暗く重たいだけの終わり方は禁止。次のパターンA・Bのどちらか（商品の内容に合うほう）で書く\n' +
-    '  - パターンA（悩み・課題→前向きな着地）: ターゲットの「あるあるの悩み・課題」から入り、後半で前向きに着地させる（experience なら「少し楽になった・変化があった」、considering なら「試してみようかな」「少し楽になりそう」）\n' +
-    '  - パターンB（前向きな出来事・ちょっとした喜びや気づき）: 日常のちょっといい瞬間・小さな達成・うれしい発見など、前向きな気持ちになれるエピソードにする\n\n' +
+    '- 暗く重たいだけの終わり方は禁止\n' +
+    patternPromptLines_('product', '商品の内容') +
+    '  - 悩み・課題から入るパターンは、後半で前向きに着地させる（experience なら「少し楽になった・変化があった」、considering なら「試してみようかな」「少し楽になりそう」）\n\n' +
     '【replyText（子投稿）】\n' +
     '- 親投稿のテーマ・スタンスを受けた、1〜2行（40〜90文字程度）のリアルな一言にする\n' +
     '- 商品のあらすじ要約・機能説明はしない。ターゲットの具体的な場面や反応に触れる（experience なら実際の様子、considering なら「〜してくれそう」「〜できそう」という期待）\n' +
@@ -623,9 +639,9 @@ function buildEmpathySystemPrompt_(o) {
     '【構成】\n' +
     '- ' + L.targetMin + '〜' + L.targetMax + '文字程度（空行は数えない）\n' +
     '- 意味のまとまりごとに空行（改行2つ）を' + L.blankLinesMin + '〜' + L.blankLinesMax + '箇所入れて、スマホで読みやすくする\n' +
-    '- 暗く重たいだけの終わり方は禁止。次のパターンA・Bのどちらか（テーマに合うほう）で書く\n' +
-    '  - パターンA（悩み・課題→ちょっとした救い・工夫）: あるあるの悩みから入り、後半で前向きに着地させる（着地のしかたは、ユーザーメッセージで「オチの型」が指定されていればそれに従う。指定が無いときも「まあいっか」「完璧じゃなくていい」系の割り切りばかりにしない）\n' +
-    '  - パターンB（前向きな出来事・ちょっとした喜びや気づき）: 日常のちょっといい瞬間・小さな達成・うれしい発見など、前向きな気持ちになれるエピソードを書く\n\n' +
+    '- 暗く重たいだけの終わり方は禁止\n' +
+    patternPromptLines_('empathy', 'テーマ') +
+    '  - 悩みから入って前向きに着地するパターンの着地のしかたは、ユーザーメッセージで「オチの型」が指定されていればそれに従う。指定が無いときも「まあいっか」「完璧じゃなくていい」系の割り切りばかりにしない\n\n' +
     ENDING_SYSTEM_NOTE + '\n\n' +
     '【良い出力の例】（この温度感と改行リズムを真似する。文面そのものや題材はコピーしない。例の締め方そのものも真似しない）\n\n' +
     o.examples.slice(0, INTERNAL.MAX_EXAMPLES_IN_PROMPT).map(function (e) { return JSON.stringify(e); }).join('\n\n') + '\n\n' +
@@ -693,9 +709,7 @@ function buildQuestionSystemPrompt_(o) {
     '- 前半: 話題に関する自分の状況・ちょっとした悩みや迷いを、具体例つきで1〜2文\n' +
     '- 最後の一文: フォロワーへの問いかけ（柔らかい敬語）。原則として疑問符（？）で終える（絵文字が続いてもよい）。「教えてほしいです🙏」のようなお願い形で終えてもよいが、聞きたいことが一文で伝わるようにする\n' +
     '- 意味のまとまりごとに空行（改行2つ）を' + L.blankLinesMin + '〜' + L.blankLinesMax + '箇所入れて、スマホで読みやすくする。問いかけの一文は、空行のあとの最後の行に独立させる\n' +
-    '- 次のパターンA・Bのどちらか（話題に合うほう）で書く\n' +
-    '  - パターンA（二択・選択式）: 「A派ですか？B派ですか？」「どちらですか？」「何回くらいですか？」など、一言で答えられる質問\n' +
-    '  - パターンB（やり方・工夫を聞く）: 「みなさんはどうしてますか？」「何かいい方法ありますか？」「教えてほしいです🙏」など、体験や工夫を聞く質問\n\n' +
+    patternPromptLines_('question', '話題') + '\n' +
     '【良い出力の例】（この温度感・口調の切り替え・改行リズムを真似する。文面そのものや題材はコピーしない）\n\n' +
     o.examples.slice(0, INTERNAL.MAX_EXAMPLES_IN_PROMPT).map(function (e) { return JSON.stringify(e); }).join('\n\n') + '\n\n' +
     '【出力形式】\n' +

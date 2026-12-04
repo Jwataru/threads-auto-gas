@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.6.0';
+var TOOL_VERSION = '1.7.0';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -20,6 +20,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 var CHANGELOG = [
+  { version: '1.7.0', schema: 2, date: '2026-12-04', note: '「例文」シート: 「有効」列を廃止（全部有効）。例文枠の下に「パターンの設定」を追加し、種別ごとに A〜D の意味を自由に決められるように（初期値は A・B）。AIはその設定に沿って書き分ける。5件目以降のグレー表示を廃止。既存シートは「最新版にアップデート」で自動変換（無効だった例文は有効になる）。変更: Sheets.gs / History.gs / Generator.gs / Prompts.gs / Poster.gs / Menu.gs / Config.gs / Version.gs' },
   { version: '1.6.0', schema: 2, date: '2026-12-04', note: '「例文」シートを、種別（商品・共感・問いかけ）ごとの4枠のレイアウトに変更（色分け・5件目以降はグレー表示）。初期生成の例文を、各種別 A・B の2件ずつに。既存の例文はそのまま、空き枠が足されるだけ。シート構造（列）の変更なし。変更: Sheets.gs / Generator.gs / Prompts.gs / Config.gs / Menu.gs / Version.gs' },
   { version: '1.5.1', schema: 2, date: '2026-12-04', note: '「最新版にアップデート」のときに、配布元の Loader.gs に新しい版があれば貼り替え手順を表示（「現在の状況」にも注意を表示）。シート構造の変更なし。変更: Menu.gs / Version.gs' },
   { version: '1.5.0', schema: 2, date: '2026-12-04', note: 'メニューを5つの親メニュー（初期セットアップ／単体投稿実行／自動投稿設定／テーマ・例文／メンテナンス）に再構成。診断の手動更新・バージョン情報表示をメニューから削除（「現在の状況」シートで確認）。「はじめに」を先頭、「現在の状況」を2番目のシートに配置。シート構造の変更なし。変更: Menu.gs / Config.gs / Generator.gs / Products.gs / Prompts.gs / Sheets.gs / Endings.gs / Version.gs / Loader.gs（文言のみ）' },

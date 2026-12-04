@@ -543,7 +543,7 @@ console.log('== loader');
     run('setupSheets()');
     assert(env.sheets['テーマ管理'].api.getLastRow() > 500, 'mock reproduces the real getLastRow inflation');
     assert(run('refreshSettings({confirm:false})').saved);
-    const rowsInfo = () => JSON.parse(run("JSON.stringify(['テーマ管理','例文'].map(function (n) { var t = readTable_(n); return { n: t.rows.length, first: t.rows.length ? t.rows[0]._row : 0, last: t.rows.length ? t.rows[t.rows.length - 1]._row : 0, blank: t.rows.filter(function (r) { return !String(r['テーマ／ラベル'] || r['本文（親投稿・つぶやき）'] || '').trim(); }).length }; }))"));
+    const rowsInfo = () => JSON.parse(run("JSON.stringify(['テーマ管理','例文'].map(function (n) { var t = n === '例文' ? { rows: readExampleRows_().examples } : readTable_(n); return { n: t.rows.length, first: t.rows.length ? t.rows[0]._row : 0, last: t.rows.length ? t.rows[t.rows.length - 1]._row : 0, blank: t.rows.filter(function (r) { return !String(r['テーマ／ラベル'] || r['本文（親投稿・つぶやき）'] || '').trim(); }).length }; }))"));
     let info = rowsInfo();
     assert.strictEqual(info[0].blank, 0, 'no blank (checkbox-only) rows are treated as theme data');
     assert.strictEqual(info[1].blank, 6, 'examples: 2 free slots x 3 kinds');
@@ -569,47 +569,82 @@ console.log('== loader');
     assert(!/空行を取り除き/.test(run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
   });
 
-  t('examples sheet: 3 kinds x 4 slots; generation fills A and B per kind; free slots stay; manual rows survive regeneration; legacy 1-per-kind sheets are laid out without losing data', () => {
+  t('examples sheet: no 有効 column; 3 kinds x 4 slots (A-D) + editable pattern settings below; generation fills A/B; manual rows and edited definitions survive regeneration; legacy sheets are converted without losing data', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');
-    const slots = () => JSON.parse(run("JSON.stringify(readTable_(SHEET.examples).rows.map(function (r) { return [r['種別'], r['パターン'], r['追加元'], String(r['本文（親投稿・つぶやき）']).slice(0, 8), r['有効'], r._row]; }))"));
+    const BODY = '本文（親投稿・つぶやき）';
+    const slots = () => JSON.parse(run("JSON.stringify(readExampleRows_().examples.map(function (r) { return [r['種別'], r['パターン'], r['追加元'], String(r['" + BODY + "']).slice(0, 8), r._row]; }))"));
+    const hdr = JSON.parse(run("JSON.stringify(getSheet_(SHEET.examples).getRange(1, 1, 1, getSheet_(SHEET.examples).getLastColumn()).getValues()[0])"));
+    assert(!hdr.includes('有効'), 'no 有効 column: ' + hdr.join(','));
     let s = slots();
-    assert.strictEqual(s.length, 12); assert.deepStrictEqual(s.map(x => x[0]), ['商品', '商品', '商品', '商品', '共感', '共感', '共感', '共感', '問いかけ', '問いかけ', '問いかけ', '問いかけ']);
-    assert(s.every(x => x[4] === true && x[3] === ''), 'empty slots are enabled but have no body');
-    assert.strictEqual(run('JSON.stringify(loadExamples_())'), '{"product":[],"empathy":[],"question":[]}', 'empty slots are not examples');
+    assert.strictEqual(s.length, 12);
+    assert.deepStrictEqual(s.map(x => x[0]), ['商品', '商品', '商品', '商品', '共感', '共感', '共感', '共感', '問いかけ', '問いかけ', '問いかけ', '問いかけ']);
+    assert.deepStrictEqual(s.map(x => x[1]), ['A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A', 'B', 'C', 'D'], 'slots carry their pattern letters');
+    assert(s.every(x => x[3] === ''), 'empty slots have no body');
+    // 目印は15行目、見出しは16行目、定義は17〜28行目
+    const all = JSON.parse(run("JSON.stringify(readTable_(SHEET.examples).rows.map(function (r) { return [r._row, r['種別'], r['パターン'], r['" + BODY + "']]; }))"));
+    const marker = all.find(x => String(x[1]).startsWith('■'));
+    assert.strictEqual(marker[0], 15, 'marker row');
+    assert.strictEqual(all.find(x => x[0] === 16)[1], '種別');
+    const defRows = all.filter(x => x[0] >= 17);
+    assert.strictEqual(defRows.length, 12); assert.strictEqual(defRows[0][0], 17); assert.strictEqual(defRows[11][0], 28);
+    // 初期定義（ユーザー指定どおり）
+    const defs = JSON.parse(run('JSON.stringify(loadPatternDefs_())'));
+    assert.deepStrictEqual(Object.keys(defs.empathy), ['A', 'B']); assert.deepStrictEqual(Object.keys(defs.question), ['A', 'B']); assert.deepStrictEqual(Object.keys(defs.product), ['A', 'B']);
+    assert(/悩み・あるある → ちょっとした救い/.test(defs.empathy.A) && /前向きな出来事・小さな喜びや気づき/.test(defs.empathy.B));
+    assert(/「A派？B派？」など一言で答えられる質問/.test(defs.question.A) && /「どうしてますか？」とやり方・工夫を聞く質問/.test(defs.question.B));
+    assert(/悩み・課題 → 前向きな着地/.test(defs.product.A) && /前向きな出来事・気づき/.test(defs.product.B));
+    // 定義の行は例文として使われない
+    assert.strictEqual(run('JSON.stringify(loadExamples_())'), '{"product":[],"empathy":[],"question":[]}', 'empty slots and definitions are not examples');
     assert(run('refreshSettings({confirm:false})').saved);
     s = slots();
     assert.strictEqual(s.length, 12);
     ['商品', '共感', '問いかけ'].forEach((k, gi) => {
       const g = s.slice(gi * 4, gi * 4 + 4);
       assert(g.every(x => x[0] === k));
-      assert.deepStrictEqual(g.slice(0, 2).map(x => x[1]), ['A', 'B'], k + ' has A then B');
-      assert(g.slice(0, 2).every(x => x[2] === '初期生成' && x[3]) && g.slice(2).every(x => !x[3]), k + ': 2 generated + 2 free');
+      assert.deepStrictEqual(g.map(x => x[1]), ['A', 'B', 'C', 'D']);
+      assert(g.slice(0, 2).every(x => x[2] === '初期生成' && x[3]) && g.slice(2).every(x => !x[3]), k + ': A,B generated; C,D free');
     });
     const ex = JSON.parse(run('JSON.stringify(loadExamples_())'));
     assert.strictEqual(ex.product.length, 2); assert.strictEqual(ex.empathy.length, 2); assert.strictEqual(ex.question.length, 2);
-    // 空き枠に自分の例文を書く（種別は入っているので本文だけ）→ 使われる。再生成しても残る
-    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(8, 6).setValue('自分の共感例文です☺️'); sh.getRange(8, 3).setValue('メモ'); })()");
+    // 空き枠（共感C = 8行目）に自分の例文 → 使われる
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(8, 5).setValue('自分の共感例文です☺️'); sh.getRange(8, 2).setValue('メモ'); })()");
     assert.strictEqual(JSON.parse(run('JSON.stringify(loadExamples_())')).empathy.length, 3);
+    // 定義を編集: 共感に C を足し、問いかけ B の文言を変える
+    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 5).setValue('ゆるい雑談・独り言'); if (r['種別'] === '問いかけ' && r['パターン'] === 'B') sh.getRange(r._row, 5).setValue('カスタム問いかけB'); }); })()");
+    const d2 = JSON.parse(run('JSON.stringify(loadPatternDefs_())'));
+    assert.deepStrictEqual(Object.keys(d2.empathy), ['A', 'B', 'C']); assert.strictEqual(d2.question.B, 'カスタム問いかけB');
+    // プロンプトと検証は定義に従う
+    const pl = run("patternPromptLines_('empathy', 'テーマ')");
+    assert(/パターン（A・B・C）/.test(pl) && /パターンC（ゆるい雑談・独り言）/.test(pl), pl);
+    assert(run("buildSettingsSystemPrompt_({ part: 'persona', claimOwnExperience: false, examplesPerKind: 2, postLimits: getPostLimits_(), productSource: 'rakuten' })").includes('パターンA・B・Cを1件ずつ'), 'generation prompt asks for every defined letter');
+    const miss = JSON.parse(run("JSON.stringify(validateExamples_([], [{scene:'s',pattern:'A',text:'あ'},{scene:'s',pattern:'B',text:'い'}], []))"));
+    assert(miss.some(x => /empathyExamples にパターンA・B・Cを1件ずつ/.test(x) && /足りない: C/.test(x)), miss.join('\n'));
+    // Poster/Generator は A〜D を受け付ける
+    assert.strictEqual(run("normalizePersonaPart_({ empathyExamples: [{ scene: 'x', pattern: 'D', text: 't' }] }).empathyExamples[0].pattern"), 'D');
+    // 再生成（C が定義されているので、モックAIの A/B だけでは検証に通らない＝C が必要）→ いったん C 定義を消してから再生成
+    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 5).setValue(''); }); })()");
     assert(run('refreshSettings({confirm:false, fresh:true})').saved);
     s = slots();
     assert.strictEqual(s.length, 12);
     const emp = s.slice(4, 8);
-    assert(emp.some(x => /自分の共感例文/.test(x[3])), 'manual example survived regeneration'); assert.strictEqual(emp.filter(x => x[3]).length, 3);
-    assert.strictEqual(emp[0][2] === '' || emp[0][2] === undefined ? 'manual-first' : 'ai-first', 'manual-first', 'manual rows come first within their kind');
+    assert.deepStrictEqual(emp.map(x => x[1]), ['A', 'B', 'C', 'D']);
+    assert(/自分の共感例文/.test(emp[2][3]) && emp[0][3] && emp[1][3] && !emp[3][3], 'manual example kept in its slot; AI rows fill A,B');
+    assert.strictEqual(JSON.parse(run('JSON.stringify(loadPatternDefs_())')).question.B, 'カスタム問いかけB', 'edited definitions survive regeneration');
     assert(!(env.loggerLines || []).some(l => /色分けに失敗|並べ替えに失敗/.test(l)), 'styling code runs without errors: ' + (env.loggerLines || []).join(' / '));
-    // 旧版: 各種別1件だけの並び（枠なし）→ アップデートで枠に並ぶ。内容は変わらない
+    // 旧版: 「有効」列あり・各種別1件だけ・無効の行もある → アップデートで列が消え、枠に並ぶ。無効だった例は有効になり、その件数が報告される
     const L = fresh('normal'); L.run('setupSheets()');
-    L.run("(function () { var sh = getSheet_(SHEET.examples); var lc = sh.getLastColumn(); sh.getRange(2, 1, 12, lc).clearContent(); var rows = [[true,'商品','S1','A','considering','親1','子1','初期生成'],[true,'共感','S2','B','','共感本文','','初期生成'],[true,'問いかけ','S3','A','','問い本文','','初期生成']]; sh.getRange(2, 1, 3, 8).setValues(rows); })()");
-    const before = JSON.parse(L.run('JSON.stringify(loadExamples_())'));
+    L.run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(2, 1, 40, 9).clearContent(); var h = ['有効','種別','シーン','パターン','スタンス','本文（親投稿・つぶやき）','子投稿（商品のみ）','追加元']; var rows = [[true,'商品','S1','A','considering','親1','子1','初期生成'],[true,'共感','S2','B','','共感本文','','初期生成'],[true,'問いかけ','S3','A','','問い本文','','初期生成'],[false,'共感','S4','','','無効だった共感','','']]; sh.getRange(1, 1, 1, 8).setValues([h]); sh.getRange(2, 1, 4, 8).setValues(rows); })()");
     const rep = L.run('runMigration({}).report.join("\\n")');
-    assert(/4枠のレイアウト/.test(rep), rep);
+    assert(/「有効」列を廃止/.test(rep) && /無効だった例文が1件/.test(rep), rep);
+    assert(!JSON.parse(L.run("JSON.stringify(getSheet_(SHEET.examples).getRange(1, 1, 1, getSheet_(SHEET.examples).getLastColumn()).getValues()[0])")).includes('有効'));
     const after = JSON.parse(L.run('JSON.stringify(loadExamples_())'));
-    assert.deepStrictEqual(after, before, 'examples unchanged');
-    const rows2 = JSON.parse(L.run("JSON.stringify(readTable_(SHEET.examples).rows.map(function (r) { return [r['種別'], String(r['本文（親投稿・つぶやき）']), r._row]; }))"));
-    assert.strictEqual(rows2.length, 12); assert.deepStrictEqual(rows2.map(x => x[2]), [2,3,4,5,6,7,8,9,10,11,12,13]);
-    assert.strictEqual(rows2[0][1], '親1'); assert.strictEqual(rows2[4][1], '共感本文'); assert.strictEqual(rows2[8][1], '問い本文');
-    assert(!/4枠のレイアウト/.test(L.run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
+    assert.strictEqual(after.product.length, 1); assert.strictEqual(after.empathy.length, 2); assert.strictEqual(after.question.length, 1);
+    const rows2 = JSON.parse(L.run("JSON.stringify(readExampleRows_().examples.map(function (r) { return [r['種別'], r['パターン'], String(r['" + BODY + "']), r._row]; }))"));
+    assert.strictEqual(rows2.length, 12);
+    assert.strictEqual(rows2[0][2], '親1'); assert.strictEqual(rows2[5][2], '共感本文'); assert.strictEqual(rows2[5][1], 'B'); assert.strictEqual(rows2[4][2], '無効だった共感'); assert.strictEqual(rows2[4][1], 'A', 'row without a pattern takes the free slot letter'); assert.strictEqual(rows2[8][2], '問い本文');
+    const rep2 = L.run('runMigration({}).report.join("\\n")');
+    assert(!/有効」列を廃止|並べました/.test(rep2), 'second run is a no-op: ' + rep2);
   });
 
   t('Loader.gs update notice: shown on update when GitHub has a newer Loader.gs (with copy-paste steps); silent when same or unreachable; diagnosis keeps a reminder', () => {

@@ -32,6 +32,7 @@ function makeSheet(name, ss) {
     getMaxColumns: () => s.cols,
     insertRowsAfter: (a, n) => { s.rows += n; },
     deleteRows: (a, n) => { s.grid.splice(a - 1, n); s.rows -= n; },
+    deleteColumn: (c) => { s.grid.forEach(row => { if (row.length >= c) row.splice(c - 1, 1); }); if (s.checkboxCols) { const nx = {}; Object.keys(s.checkboxCols).forEach(k => { const i = Number(k); if (i < c - 1) nx[i] = true; else if (i > c - 1) nx[i - 1] = true; }); s.checkboxCols = nx; } },
     clear: () => { s.grid = [[]]; },
     getParent: () => ss,
   };

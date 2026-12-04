@@ -337,13 +337,12 @@ function updateThemeUsageColumns_() {
   });
 }
 
-// 「例文」シートから、有効な例文を種別ごとに取り出す
+// 「例文」シートから、例文（「パターンの設定」より上の行）を種別ごとに取り出す
 //   戻り値: { product:[{scene,stance,pattern,parentText,replyText}], empathy:[{scene,pattern,text}], question:[...] }
 function loadExamples_() {
-  var t = readTable_(SHEET.examples);
+  var t = readExampleRows_();
   var out = { product: [], empathy: [], question: [] };
-  t.rows.forEach(function (r) {
-    if (isDisabledCell_(r['有効'])) return;
+  t.examples.forEach(function (r) {
     var kind = labelToKey_(EXAMPLE_KIND_LABELS, r['種別']);
     var body = str_(r['本文（親投稿・つぶやき）']);
     if (!kind || !body.trim()) return;
