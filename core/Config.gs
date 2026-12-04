@@ -97,7 +97,7 @@ var SETTING_DEFS = [
 
   // ---------------- 基本: 運用 ----------------
   { key: 'POST_ENABLED', section: 'basic', label: '自動投稿をオンにする', type: 'bool', def: true, desc: 'FALSE にすると、トリガーが動いても投稿しません（一時停止用。テスト投稿はできます）' },
-  { key: 'POST_HOURS', section: 'basic', label: '投稿する時刻', type: 'list', def: '8:00,12:30,18:30', desc: 'カンマ区切り（例: 8:00,12:30,18:30）。変更したらメニュー「トリガーを設定」を押し直す。Googleの仕様で実際の実行は前後15分ほどずれます' },
+  { key: 'POST_HOURS', section: 'basic', label: '投稿する時刻', type: 'list', def: '8:00,12:30,18:30', desc: 'カンマ区切り（例: 8:00,12:30,18:30）。変更したらメニュー「自動投稿設定 → 自動投稿開始」を押し直す。Googleの仕様で実際の実行は前後15分ほどずれます' },
   { key: 'DAILY_POST_LIMIT', section: 'basic', label: '1日の投稿上限（回）', type: 'int', def: 3, min: 1, max: 24, desc: '自動投稿が1日にこの回数に達したら、それ以上は投稿しません（トリガーの重複実行対策）。テスト投稿は数えません' },
   { key: 'WEIGHT_EMPATHY', section: 'basic', label: '投稿比率：共感つぶやき', type: 'float', def: 3, min: 0, max: 1000, desc: '共感（リンクなし）の重み。比率は「3:2:1」のように重みの合計に対する割合。0にするとその種類は投稿しません' },
   { key: 'WEIGHT_QUESTION', section: 'basic', label: '投稿比率：問いかけ', type: 'float', def: 2, min: 0, max: 1000, desc: '問いかけ（リンクなし・返信を促す）の重み' },
@@ -323,7 +323,7 @@ function missingSecrets_(keys) {
 function assertSecrets_(keys) {
   var missing = missingSecrets_(keys);
   if (missing.length) {
-    throw new Error('スクリプトプロパティに未設定のキーがあります: ' + missing.join(', ') + '（メニュー「自動投稿ツール → ② APIキー・トークンを設定」から入力するか、Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加してください。確認はメニュー「メンテナンス → 診断を手動で更新」）');
+    throw new Error('スクリプトプロパティに未設定のキーがあります: ' + missing.join(', ') + '（メニュー「初期セットアップ → ② APIキー・トークン設定」から入力するか、Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加してください。設定状況は「現在の状況」シートで確認できます）');
   }
 }
 

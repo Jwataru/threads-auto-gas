@@ -518,7 +518,7 @@ var PERSONA_NOTE = '（上記のペルソナは口調・視点の参考。以下
 function renderExamples_(examples, o) {
   var usable = o.claimOwnExperience ? examples : examples.filter(function (e) { return e.stance === 'considering'; });
   if (usable.length === 0) {
-    throw new Error(o.label + ' に使える例がありません。メニュー「設定を生成」を実行するか、「例文」シートに有効な例を追加してください');
+    throw new Error(o.label + ' に使える例がありません。メニュー「初期セットアップ → ④ 設定生成」を実行するか、「例文」シートに有効な例を追加してください');
   }
   return usable.slice(0, INTERNAL.MAX_EXAMPLES_IN_PROMPT).map(function (e) { return JSON.stringify(e); }).join('\n\n');
 }

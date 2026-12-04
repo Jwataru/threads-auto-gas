@@ -571,7 +571,21 @@ console.log('== loader');
     L.run('onOpen()');
     const items = JSON.stringify(L.env.menus[L.env.menus.length - 1]);
     ['menuPreviewEmpathy', 'menuCheckProperties', 'loaderClearCache', 'loaderShowStatus', 'loaderForceRefresh', 'menuUpdateUsage', 'menuPreviewEnding', 'menuFillEndings'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
-    ['menuMigrate', 'menuDiagnose', 'menuAppendThemes', 'menuGenerateFresh'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
+    ['menuMigrate', 'menuAppendThemes', 'menuGenerateFresh', 'menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate', 'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow', 'menuSetupTriggers', 'menuRemoveTriggers', 'menuBackup', 'menuRefreshToken'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
+    ['menuDiagnose', 'menuVersion'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
+    // 親メニューの構成と順序（指定どおり）
+    const top = L.env.menus[L.env.menus.length - 1];
+    assert.deepStrictEqual(top.subs.map(x => x.name.replace(/（.*/, '')), ['初期セットアップ', '単体投稿実行', '自動投稿設定', 'テーマ・例文', 'メンテナンス']);
+    assert.deepStrictEqual(top.subs.map(x => x.items.map(i => i[1])), [
+      ['menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate'],
+      ['menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow'],
+      ['menuSetupTriggers', 'menuRemoveTriggers'],
+      ['menuAppendThemes', 'menuGenerateFresh'],
+      ['menuMigrate', 'menuBackup', 'menuRefreshToken'],
+    ]);
+    assert.strictEqual(top.items.length, 15, 'no top-level loose items');
+    // シートの並び: はじめに が先頭、現在の状況が2番目
+    assert.deepStrictEqual(L.env.getSheetOrder().slice(0, 2), ['はじめに', '現在の状況']);
     const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');
     // 「はじめに」は説明だけ（状態の行は置かない）
     const guide = text('はじめに');

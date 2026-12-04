@@ -312,7 +312,7 @@ function loader_noRetry_(e) {
 
 function loader_failMessage_(e, hasCache) {
   var head = hasCache ? '本体コードの最新版を取得できませんでした: ' : '本体コードを GitHub から取得できませんでした: ';
-  var tail = hasCache ? '' : '\n\n通信状況や CORE_BASE_URL を確認し、メニュー「メンテナンス → 診断を手動で更新」（または Apps Script で関数 loaderShowStatus を実行）で原因を確認してください。';
+  var tail = hasCache ? '' : '\n\n通信状況や CORE_BASE_URL を確認し、「現在の状況」シート（または Apps Script で関数 loaderShowStatus を実行）で原因を確認してください。';
   return head + e.message + tail;
 }
 

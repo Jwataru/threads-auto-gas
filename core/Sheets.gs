@@ -233,7 +233,7 @@ function ensureRowCapacity_(sheet, lastNeededRow) {
 function appendObjects_(name, objs) {
   if (!objs.length) return;
   var sheet = getSheet_(name);
-  if (!sheet) throw new Error('シート「' + name + '」がありません。メニュー「初期セットアップ」を実行してください');
+  if (!sheet) throw new Error('シート「' + name + '」がありません。メニュー「初期セットアップ → ① シート生成」を実行してください');
   var schema = getSheetSchemas_()[name];
   var lastCol = sheet.getLastColumn();
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(trimStr_);
@@ -331,7 +331,7 @@ function writeSetting_(key, value) {
       return;
     }
   }
-  throw new Error('「設定」シートに ' + key + ' の行がありません（メニュー「マイグレーション」を実行してください）');
+  throw new Error('「設定」シートに ' + key + ' の行がありません（メニュー「メンテナンス → 最新版にアップデート」を実行してください）');
 }
 
 // 「生成設定」シートの値を { キー: 値 } で返す
@@ -348,7 +348,7 @@ function readGeneratedKv_() {
 // 「生成設定」シートに値を書く（無ければ追加）。label・desc は新規追加時のみ使う
 function writeGeneratedKv_(key, value, label, desc) {
   var t = readTable_(SHEET.generated);
-  if (!t.sheet) throw new Error('シート「' + SHEET.generated + '」がありません。メニュー「初期セットアップ」を実行してください');
+  if (!t.sheet) throw new Error('シート「' + SHEET.generated + '」がありません。メニュー「初期セットアップ → ① シート生成」を実行してください');
   var valCol = t.headers.indexOf('値') + 1;
   for (var i = 0; i < t.rows.length; i++) {
     if (trimStr_(t.rows[i]['キー']) === key) {
@@ -641,7 +641,7 @@ function syncProfileSamplesSheet_() {
 //   - run : 何度実行しても結果が同じ（冪等）になるように書く。失敗したら例外を投げる（次回やり直される）
 var MIGRATIONS = [
   // v2: 履歴に「オチの型」「オチ型の由来」「ツールver」列を追加。列の追加は syncHistorySheet_ が済ませるので、ここでは既存行に触らない。
-  //     過去行のオチ型は空欄のまま（空欄でも動作する。シートへの書き込みはメニュー「過去投稿のオチ型を推定して埋める」でだけ行う）
+  //     過去行のオチ型は空欄のまま（空欄でも動作する。シートへの書き込みは、Apps Script で関数 fillEndingTypes を実行したときだけ行う）
   { to: 2, name: '履歴に「オチの型」列を追加（既存行は変更しない）', run: function (ctx) {
     var t = readTable_(SHEET.history);
     ['オチの型', 'オチ型の由来', 'ツールver'].forEach(function (h) {

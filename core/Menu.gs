@@ -8,35 +8,36 @@
 function onOpen() {
   var ui = SpreadsheetApp.getUi();
   ui.createMenu('自動投稿ツール')
-    .addItem('① 初期セットアップ（シート作成）', 'menuSetup')
-    .addItem('② APIキー・トークンを設定', 'menuSetSecrets')
-    .addItem('③ 接続チェック', 'menuCheckConnections')
-    .addItem('④ 設定を生成（プロフィールから）', 'menuGenerate')
-    .addItem('⑤ 自動投稿を開始（トリガー設定）', 'menuSetupTriggers')
-    .addSeparator()
     .addSubMenu(
-      ui.createMenu('テスト（実際に投稿します）')
-        .addItem('共感を1回投稿', 'menuPostEmpathy')
-        .addItem('問いかけを1回投稿', 'menuPostQuestion')
-        .addItem('商品ありを1回投稿', 'menuPostProduct')
-        .addItem('抽選で1回投稿（定期実行と同じ）', 'menuRunNow')
+      ui.createMenu('初期セットアップ')
+        .addItem('① シート生成', 'menuSetup')
+        .addItem('② APIキー・トークン設定', 'menuSetSecrets')
+        .addItem('③ 接続チェック', 'menuCheckConnections')
+        .addItem('④ 設定生成（プロフィールから）', 'menuGenerate')
+    )
+    .addSubMenu(
+      ui.createMenu('単体投稿実行（実際に投稿します）')
+        .addItem('a 共感投稿', 'menuPostEmpathy')
+        .addItem('b 問いかけ投稿', 'menuPostQuestion')
+        .addItem('c 商品投稿', 'menuPostProduct')
+        .addItem('抽選投稿（a・b・c から設定比率に応じて投稿）', 'menuRunNow')
+    )
+    .addSubMenu(
+      ui.createMenu('自動投稿設定')
+        .addItem('自動投稿開始', 'menuSetupTriggers')
+        .addItem('自動投稿停止', 'menuRemoveTriggers')
     )
     .addSubMenu(
       ui.createMenu('テーマ・例文')
-        .addItem('テーマを追加生成', 'menuAppendThemes')
+        .addItem('テーマ追加生成', 'menuAppendThemes')
         .addItem('設定を作り直す（ペルソナ・例文も再生成）', 'menuGenerateFresh')
     )
     .addSubMenu(
       ui.createMenu('メンテナンス')
         .addItem('最新版にアップデート（ツールの更新＋シートの更新）', 'menuMigrate')
-        .addItem('診断を手動で更新（「現在の状況」シート）', 'menuDiagnose')
-        .addSeparator()
         .addItem('スプレッドシートのバックアップを作成', 'menuBackup')
         .addItem('Threadsトークンを今すぐ更新', 'menuRefreshToken')
-        .addItem('自動投稿を停止（トリガー解除）', 'menuRemoveTriggers')
     )
-    .addSeparator()
-    .addItem('バージョン情報表示', 'menuVersion')
     .addToUi();
 }
 
@@ -61,7 +62,7 @@ function formatResultMessage_(res) {
 function menuSetup() {
   menuRun_('初期セットアップ', function () {
     var report = setupSheets();
-    notify_('初期セットアップ完了', report.join('\n') + '\n\n次は「② APIキー・トークンを設定」に進んでください。\n※「設定」シートの「プロフィール文」「補足設定」を、ご自身のアカウントの内容に書き換えてください。');
+    notify_('初期セットアップ完了', report.join('\n') + '\n\n次は「初期セットアップ → ② APIキー・トークン設定」に進んでください。\n※「設定」シートの「プロフィール文」「補足設定」を、ご自身のアカウントの内容に書き換えてください。');
   });
 }
 
@@ -85,7 +86,7 @@ function menuSetSecrets() {
       props.setProperty(d.key, v);
       changed++;
     }
-    notify_('APIキー・トークンの設定', changed + ' 件を保存しました（スクリプトプロパティに保存され、シートには残りません）。\n次は「③ 接続チェック」で確認してください。');
+    notify_('APIキー・トークンの設定', changed + ' 件を保存しました（スクリプトプロパティに保存され、シートには残りません）。\n次は「初期セットアップ → ③ 接続チェック」で確認してください。');
     refreshGuideQuietly_();
   });
 }
@@ -154,7 +155,7 @@ function menuCheckConnections() {
 function menuGenerate() {
   menuRun_('設定の生成', function () {
     var r = refreshSettings({});
-    if (r && r.saved) notify_('設定の生成', '保存しました。「テーマ管理」「例文」「生成設定」シートで内容を確認・編集できます。\n次は「⑤ 自動投稿を開始」に進んでください（先に「テスト」で1回投稿して確認することもできます）。');
+    if (r && r.saved) notify_('設定の生成', '保存しました。「テーマ管理」「例文」「生成設定」シートで内容を確認・編集できます。\n次は「自動投稿設定 → 自動投稿開始」に進んでください（先に「単体投稿実行」で1回投稿して確認することもできます）。');
   });
 }
 
@@ -191,7 +192,7 @@ function menuRunNow() {
 function menuSetupTriggers() {
   menuRun_('自動投稿の開始', function () {
     var lines = setupTriggers();
-    notify_('自動投稿を開始しました', '毎日 ' + lines.join(' / ') + ' ごろに自動投稿します（Googleの仕様で前後15分ほどずれます）。\n時刻を変えたいときは「設定」シートの「投稿する時刻」を直してから、もう一度このメニューを押してください。\n止めるときは「メンテナンス → 自動投稿を停止」です。');
+    notify_('自動投稿を開始しました', '毎日 ' + lines.join(' / ') + ' ごろに自動投稿します（Googleの仕様で前後15分ほどずれます）。\n時刻を変えたいときは「設定」シートの「投稿する時刻」を直してから、もう一度このメニューを押してください。\n止めるときは「自動投稿設定 → 自動投稿停止」です。');
   });
 }
 
@@ -252,7 +253,7 @@ function menuDiagnose() {
     beginRun_('診断');
     var lines = diagnoseLines_();
     var r = propertyCheckLines_();
-    if (r.missing.length) lines.push('', '▼ 未設定のキーがあります', r.lines.join('\n'), '設定方法: メニュー「② APIキー・トークンを設定」（順番に聞かれます）、または Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加。値はここには表示されません。');
+    if (r.missing.length) lines.push('', '▼ 未設定のキーがあります', r.lines.join('\n'), '設定方法: メニュー「初期セットアップ → ② APIキー・トークン設定」（順番に聞かれます）、または Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加。値はここには表示されません。');
     refreshStatusSheet_();
     notify_('診断結果（「' + SHEET.status + '」シートにも反映しました）', lines.join('\n'));
   });
@@ -315,15 +316,15 @@ function diagnoseLines_() {
     ok(th.search.length > 0 && th.empathy.length > 0 && th.question.length > 0, 'テーマ（検索 ' + th.search.length + ' / 共感 ' + th.empathy.length + ' / 問いかけ ' + th.question.length + '）');
     ok(ex.product.length > 0 && ex.empathy.length > 0 && ex.question.length > 0, '例文（商品 ' + ex.product.length + ' / 共感 ' + ex.empathy.length + ' / 問いかけ ' + ex.question.length + '）');
     if (trimStr_(kv['PROFILE_HASH']) && trimStr_(kv['PROFILE_HASH']) !== hashText_(getProfileText_())) {
-      lines.push('⚠ プロフィールが生成後に変更されています → 「④ 設定を生成」をやり直してください');
+      lines.push('⚠ プロフィールが生成後に変更されています → 「初期セットアップ → ④ 設定生成」をやり直してください');
     }
   }
   var triggers = ownTriggers_().filter(function (t) { return t.getHandlerFunction() === 'runScheduledPost'; }).length;
-  ok(triggers > 0, '自動投稿のトリガー（' + triggers + '件）' + (triggers ? '' : ' → 「⑤ 自動投稿を開始」'));
+  ok(triggers > 0, '自動投稿のトリガー（' + triggers + '件）' + (triggers ? '' : ' → 「自動投稿設定 → 自動投稿開始」'));
   if (!triggers) {
     var all = ScriptApp.getProjectTriggers();
     lines.push('・このスクリプトのトリガー総数: ' + all.length + '件' + (all.length ? '（' + all.map(function (t) { return t.getHandlerFunction(); }).join(', ') + '）' : ''));
-    lines.push('  ※「⑤」を押したのと同じGoogleアカウント・同じスプレッドシート（拡張機能→Apps Script）で診断していますか？ トリガーはアカウントごと・スクリプトごとに別管理です。');
+    lines.push('  ※「自動投稿開始」を押したのと同じGoogleアカウント・同じスプレッドシート（拡張機能→Apps Script）で診断していますか？ トリガーはアカウントごと・スクリプトごとに別管理です。');
   }
   if (sheetsOk) {
     lines.push('・自動投稿: ' + (getSetting_('POST_ENABLED') ? 'オン' : 'オフ') + ' / 今日の実施 ' + countAutoPostsToday_() + '回（上限 ' + getSetting_('DAILY_POST_LIMIT') + '回）');
@@ -362,10 +363,28 @@ function writeTextSheet_(name, rows, opts) {
   return sheet;
 }
 
+// シートの並びを整える: 「はじめに」を先頭、「現在の状況」を2番目。いまの表示中シートは変えない
+function arrangeSheets_() {
+  try {
+    var ss = getSpreadsheet_();
+    var active = ss.getActiveSheet();
+    [[SHEET.guide, 1], [SHEET.status, 2]].forEach(function (pair) {
+      var sh = ss.getSheetByName(pair[0]);
+      if (!sh || sh.getIndex() === pair[1]) return;
+      ss.setActiveSheet(sh);
+      ss.moveActiveSheet(pair[1]);
+    });
+    if (active) ss.setActiveSheet(active);
+  } catch (e) {
+    try { Logger.log('シートの並べ替えに失敗: ' + e.message); } catch (e2) { /* ignore */ }
+  }
+}
+
 // 「はじめに」「現在の状況」の両方を作り直す（初期セットアップ・アップデート・設定生成のあと）
 function refreshGuideSheet_() {
   writeGuideSheet_();
   refreshStatusSheet_();
+  arrangeSheets_();
 }
 
 // 「はじめに」シート: 手順と使い方の説明（変わらない文章）。ドキュメント用なので毎回上書きする
@@ -374,18 +393,18 @@ function writeGuideSheet_() {
     [TOOL_NAME],
     ['バージョン v' + TOOL_VERSION + ' ／ 今の状態（✔／✖）は「' + SHEET.status + '」シートで確認できます'],
     [''],
-    ['■ セットアップ手順（上のメニュー「自動投稿ツール」から順番に）'],
-    ['① 初期セットアップ（シート作成）'],
+    ['■ セットアップ手順（上のメニュー「自動投稿ツール」から、上から順番に）'],
+    ['初期セットアップ → ① シート生成'],
     ['　→「設定」シートの「プロフィール文」「補足設定」を、ご自身のアカウントの内容に書き換える（例は「プロフィール例」シート）'],
-    ['② APIキー・トークンを設定（Claude / Threads / 楽天）'],
-    ['③ 接続チェック（すべて ✔ になればOK）'],
-    ['④ 設定を生成（プロフィールから、ペルソナ・テーマ・例文をAIが作ります）'],
+    ['初期セットアップ → ② APIキー・トークン設定（Claude / Threads / 楽天）'],
+    ['初期セットアップ → ③ 接続チェック（すべて ✔ になればOK）'],
+    ['初期セットアップ → ④ 設定生成（プロフィールから、ペルソナ・テーマ・例文をAIが作ります）'],
     ['　→「テーマ管理」「例文」シートに入ります。内容は下の説明を読んで、必要なら編集してください'],
-    ['⑤ 自動投稿を開始（トリガー設定）'],
-    ['　→ 先に動作を確かめたいときは「テスト」で1回投稿できます（実際に投稿されます）'],
+    ['自動投稿設定 → 自動投稿開始'],
+    ['　→ 先に動作を確かめたいときは「単体投稿実行」で1回投稿できます（実際に投稿されます）'],
     [''],
     ['■ 日常の使い方'],
-    ['・投稿の頻度・時刻・比率・口調などは「設定」シートで変更（時刻を変えたら「⑤ 自動投稿を開始」を押し直す）'],
+    ['・投稿の頻度・時刻・比率・口調などは「設定」シートで変更（時刻を変えたら「自動投稿設定 → 自動投稿開始」を押し直す）'],
     ['・投稿の記録は「投稿履歴」、動作の記録・エラーは「ログ」シート'],
     ['・投稿を一時停止したいときは「設定」シートの「自動投稿をオンにする」を外す'],
     ['・履歴の行を無かったことにしたいときは、「ステータス」を「取消」に書き換える（重複防止の対象から外れます）'],
@@ -396,7 +415,7 @@ function writeGuideSheet_() {
     ['・種別「商品検索」: 商品あり投稿で、楽天ブックスを探すときの検索キーワードです（「キーワード」「ジャンルID」列）'],
     ['・「有効」のチェックを外したテーマは使われません。自分で行を足してもOK（種別とテーマを書く）。手で足した行は、設定を作り直しても残ります'],
     ['・「使用回数」「最終使用」「直近で使用済み」は自動で更新されます（触らなくてOK）。直近で使ったテーマは、同じ話題が続かないように避けられます'],
-    ['・テーマが足りなくなったら、メニュー「テーマ・例文 → テーマを追加生成」（Claude APIの料金がかかります）'],
+    ['・テーマが足りなくなったら、メニュー「テーマ・例文 → テーマ追加生成」（Claude APIの料金がかかります）'],
     [''],
     ['■「例文」シートの使い方（AIに見せる「お手本」）'],
     ['・投稿を作るとき、AIに「この例の温度感・改行のリズム・長さを真似して書いて」と見せるのが例文です。文面そのものや題材はコピーされません'],
@@ -420,7 +439,7 @@ function writeGuideSheet_() {
     ['・次の投稿でどの型が選ばれやすいかは「' + SHEET.status + '」シートで見られます。設定のオン／オフは「設定」シートの ENDING_ENABLED'],
     [''],
     ['■ 困ったときは'],
-    ['・メニュー「メンテナンス → 診断を手動で更新」で、足りない設定や警告を確認できます（「' + SHEET.status + '」シートにも出ます）'],
+    ['・足りない設定や警告は「' + SHEET.status + '」シートに出ます（投稿や設定の操作のあとに自動で更新されます）'],
     ['・エラーの詳しい内容は「ログ」シートに残ります'],
   ];
   writeTextSheet_(SHEET.guide, rows);
@@ -430,7 +449,7 @@ function writeGuideSheet_() {
 function refreshStatusSheet_() {
   var rows = [
     ['現在の状況'],
-    ['最終更新: ' + formatDate_(new Date(), 'yyyy-MM-dd HH:mm') + ' ／ 投稿・設定・トリガー設定などの操作のあとに自動で更新されます（手で書き換えても消えます）。今すぐ更新: メンテナンス → 診断を手動で更新'],
+    ['最終更新: ' + formatDate_(new Date(), 'yyyy-MM-dd HH:mm') + ' ／ 投稿・設定・トリガー設定などの操作のあとに自動で更新されます（手で書き換えても消えます）'],
     [''],
     ['■ 現在の状態'],
   ];

@@ -24,6 +24,7 @@ function makeSheet(name, ss) {
   };
   const o = {
     getName: () => name,
+    getIndex: () => ss._order.indexOf(name) + 1,
     getRange: range,
     getLastRow: () => { let l = 0; s.grid.forEach((row, i) => { if (row.some(x => x !== '' && x != null)) l = i + 1; }); return l; },
     getLastColumn: () => { let l = 0; s.grid.forEach(row => row.forEach((x, j) => { if (x !== '' && x != null) l = Math.max(l, j + 1); })); return l; },
@@ -41,12 +42,16 @@ function makeSheet(name, ss) {
 function createEnv(opts = {}) {
   const env = { props: {}, sheets: {}, fetchLog: [], handlers: opts.handlers || [], emails: [], triggers: [], slept: 0, uiAnswers: [], menus: [], alerts: [], alertAnswers: [], noFetch: false };
   const ss = {
+    _order: [], _active: null,
+    getActiveSheet: () => (ss._active ? env.sheets[ss._active].api : (ss._order[0] ? env.sheets[ss._order[0]].api : null)),
+    setActiveSheet: (sh) => { ss._active = sh.getName(); return sh; },
+    moveActiveSheet: (pos) => { const n = ss._active; ss._order = ss._order.filter(x => x !== n); ss._order.splice(pos - 1, 0, n); },
     getSheetByName: (n) => (env.sheets[n] ? env.sheets[n].api : null),
-    insertSheet: (n) => { env.sheets[n] = makeSheet(n, ss); return env.sheets[n].api; },
+    insertSheet: (n) => { env.sheets[n] = makeSheet(n, ss); ss._order.push(n); return env.sheets[n].api; },
     getUrl: () => 'https://docs.google.com/spreadsheets/d/MOCK',
     getName: () => 'mock',
     copy: (n) => ({ getUrl: () => 'https://docs.google.com/spreadsheets/d/COPY', getName: () => n }),
-    getSheets: () => Object.values(env.sheets).map(s => s.api),
+    getSheets: () => ss._order.map(n => env.sheets[n].api),
     toast: () => {},
   };
   const chain = new Proxy({}, { get: (t, k) => (k === 'build' ? () => ({}) : () => chain) });
@@ -115,6 +120,7 @@ function createEnv(opts = {}) {
     },
   };
   env.ctx = vm.createContext(ctx);
+  env.getSheetOrder = () => ss._order.slice();
   env.sheetValues = (n) => env.sheets[n].api.getRange(1, 1, env.sheets[n].api.getLastRow(), env.sheets[n].api.getLastColumn()).getValues();
   return env;
 }

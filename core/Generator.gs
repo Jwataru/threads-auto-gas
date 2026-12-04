@@ -419,7 +419,7 @@ function buildGeneratePreview_(data) {
 // =====================================================================
 // needs: 'product' | 'empathy' | 'question'。足りないものがあれば、何をすればよいかを含むエラー
 function loadGeneratedSettings_(need) {
-  var regen = 'メニュー「自動投稿ツール → 設定を生成」を実行してください';
+  var regen = 'メニュー「初期セットアップ → ④ 設定生成」を実行してください';
   var kv = readGeneratedKv_();
   var personaSummary = trimStr_(kv['PERSONA_SUMMARY']);
   var themes = loadActiveThemes_();
@@ -440,12 +440,12 @@ function loadGeneratedSettings_(need) {
 
   // 注意喚起（実行は止めない）
   if (trimStr_(kv['PROFILE_HASH']) && trimStr_(kv['PROFILE_HASH']) !== hashText_(getProfileText_())) {
-    logWarn_('⚠ プロフィールが「設定を生成」の後に変更されています。反映するには、メニュー「設定を生成」をやり直してください');
+    logWarn_('⚠ プロフィールが「設定を生成」の後に変更されています。反映するには、メニュー「初期セットアップ → ④ 設定生成」をやり直してください');
   }
   if (need === 'product') {
     var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'books';
     if (genSource !== getSetting_('PRODUCT_SOURCE')) {
-      logWarn_('⚠ 検索テーマは ' + genSource + ' 向けに作られていますが、「商品の取得元」は ' + getSetting_('PRODUCT_SOURCE') + ' です。メニュー「設定を生成」をやり直してください');
+      logWarn_('⚠ 検索テーマは ' + genSource + ' 向けに作られていますが、「商品の取得元」は ' + getSetting_('PRODUCT_SOURCE') + ' です。メニュー「初期セットアップ → ④ 設定生成」をやり直してください');
     }
   }
   return {

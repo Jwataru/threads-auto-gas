@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.4.0';
+var TOOL_VERSION = '1.5.0';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -20,6 +20,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 var CHANGELOG = [
+  { version: '1.5.0', schema: 2, date: '2026-12-04', note: 'メニューを5つの親メニュー（初期セットアップ／単体投稿実行／自動投稿設定／テーマ・例文／メンテナンス）に再構成。診断の手動更新・バージョン情報表示をメニューから削除（「現在の状況」シートで確認）。「はじめに」を先頭、「現在の状況」を2番目のシートに配置。シート構造の変更なし。変更: Menu.gs / Config.gs / Generator.gs / Products.gs / Prompts.gs / Sheets.gs / Endings.gs / Version.gs / Loader.gs（文言のみ）' },
   { version: '1.4.0', schema: 2, date: '2026-12-04', note: 'テーマメニューを整理（「テーマ・例文」: テーマを追加生成／設定を作り直す のみ）。「はじめに」にテーマ・例文・パターン・スタンスの説明を追加し、今の状況は新シート「現在の状況」へ分離（次のオチの出やすさも常時表示）。テーマ管理・例文の見出しに説明メモを追加。シート構造の変更なし。変更: Menu.gs / Sheets.gs / Config.gs / Entry.gs / Version.gs' },
   { version: '1.3.1', schema: 2, date: '2026-12-04', note: '不具合修正: 「テーマ管理」「例文」が空欄に見える（実データが1000行目より下に押し出される）問題。チェックボックスだけの空行をデータとして数えていたのを修正し、すでに押し下げられたデータは自動で上に詰める。シート構造の変更なし。変更: Sheets.gs / Version.gs' },
   { version: '1.3.0', schema: 2, date: '2026-12-04', note: 'メニューを整理（「最新版にアップデート」に統合、プレビュー・ローダー項目・必須プロパティ確認を廃止して診断に統合）。「はじめに」シートの診断を各操作のあとに自動更新。シート構造の変更なし。変更: Menu.gs / Main.gs / Entry.gs / Config.gs / Version.gs / Loader.gs（文言のみ）' },
