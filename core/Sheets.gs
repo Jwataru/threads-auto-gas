@@ -437,6 +437,14 @@ function syncOneSheet_(name, schema) {
   return { sheet: sheet, headers: headers, added: added };
 }
 
+// 見出しセルにメモ（マウスを乗せると出る説明）を付ける。見出しが無い列は無視
+function setHeaderNotes_(sheet, headers, notes) {
+  Object.keys(notes).forEach(function (h) {
+    var i = headers.indexOf(h);
+    if (i !== -1) sheet.getRange(1, i + 1).setNote(notes[h]);
+  });
+}
+
 function checkboxRule_() {
   return SpreadsheetApp.newDataValidation().requireCheckbox().build();
 }
@@ -554,6 +562,18 @@ function syncThemeSheet_() {
   info.sheet.getRange(2, col['有効'] + 1, rows, 1).setDataValidation(checkboxRule_());
   info.sheet.getRange(2, col['種別'] + 1, rows, 1).setDataValidation(listRule_(['共感', '問いかけ', '商品検索']));
   info.sheet.getRange(2, col['テーマ／ラベル'] + 1, rows, 1).setWrap(true);
+  setHeaderNotes_(info.sheet, info.headers, {
+    '有効': 'チェックを外したテーマは使われません',
+    '種別': '共感／問いかけ＝投稿の話題。商品検索＝商品あり投稿で楽天ブックスを探すキーワード',
+    'テーマ／ラベル': '共感・問いかけ＝投稿の話題。商品検索＝検索のラベル（メモ）',
+    'キーワード（商品検索のみ）': '種別が「商品検索」のとき、楽天ブックスを探すキーワード',
+    'ジャンルID': '任意。楽天ブックスのジャンルID（検索結果が無関係なジャンルに流れにくくなります）',
+    'ソート': '任意。楽天の並び順の指定（空欄でOK）',
+    '使用回数': '自動で更新されます（触らなくてOK）',
+    '最終使用': '自動で更新されます（触らなくてOK）',
+    '直近で使用済み': '●のテーマは、同じ話題が続かないように今回は避けられます（自動）',
+    '追加元': 'AIが作った行は、設定を作り直すと入れ替わります。手で足した行は残ります',
+  });
   return { addedHeaders: info.added };
 }
 
@@ -572,6 +592,16 @@ function syncExampleSheet_() {
   );
   ['本文（親投稿・つぶやき）', '子投稿（商品のみ）', 'シーン'].forEach(function (h) {
     info.sheet.getRange(2, col[h] + 1, rows, 1).setWrap(true).setVerticalAlignment('top');
+  });
+  setHeaderNotes_(info.sheet, info.headers, {
+    '有効': 'チェックを外した例文はAIに渡されません。種別ごとに、有効な例文の【上から4件まで】が渡されます',
+    '種別': 'どの投稿づくりの「お手本」か（商品あり／共感／問いかけ）',
+    'シーン': 'その例がどんな場面かのメモ（AIにも渡ります）',
+    'パターン': '話の型の目印。共感: A=悩み→救い／B=前向きな出来事。問いかけ: A=一言で答える質問／B=やり方を聞く質問。商品あり: A=悩み→前向き／B=前向きな出来事。迷ったらそのままでOK',
+    'スタンス': '商品ありのみ。considering=検討（これから探してる・候補にしてる）／experience=体験（使ってる・読んでる）。体験談をオフにしている間は considering の例だけが使われます',
+    '本文（親投稿・つぶやき）': 'お手本の文章。AIはこの温度感・改行のリズム・長さを真似します（文面や題材はコピーしません）',
+    '子投稿（商品のみ）': '商品あり投稿で、コメント欄に付くリンクへの一言。親投稿と同じスタンスで書く',
+    '追加元': 'AIが作った行は、設定を作り直すと入れ替わります。手で足した行は残ります',
   });
   return { addedHeaders: info.added };
 }

@@ -566,27 +566,34 @@ console.log('== loader');
     assert(!/空行を取り除き/.test(run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
   });
 
-  t('menu is compact: one update item, no preview / loader / property-check items; diagnosis refreshes automatically after operations', () => {
+  t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
     L.run('onOpen()');
     const items = JSON.stringify(L.env.menus[L.env.menus.length - 1]);
-    ['menuPreviewEmpathy', 'menuCheckProperties', 'loaderClearCache', 'loaderShowStatus', 'loaderForceRefresh'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
-    assert(items.includes('menuMigrate') && items.includes('menuDiagnose'));
-    // 診断シートは、操作のあとに自動で更新される（診断メニューを押さなくてよい）
-    const guide = () => L.env.sheetValues('はじめに').map(r => r[0]).join('\n');
-    assert(/自動投稿のトリガー（0件）/.test(guide()), guide());
+    ['menuPreviewEmpathy', 'menuCheckProperties', 'loaderClearCache', 'loaderShowStatus', 'loaderForceRefresh', 'menuUpdateUsage', 'menuPreviewEnding', 'menuFillEndings'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
+    ['menuMigrate', 'menuDiagnose', 'menuAppendThemes', 'menuGenerateFresh'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
+    const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');
+    // 「はじめに」は説明だけ（状態の行は置かない）
+    const guide = text('はじめに');
+    assert(/「例文」シートの使い方/.test(guide) && /パターン/.test(guide) && /スタンス/.test(guide) && /considering/.test(guide) && /上から4件/.test(guide), 'guide explains examples');
+    assert(/「テーマ管理」シートの使い方/.test(guide));
+    assert(!/■ 現在の状態/.test(guide) && !/自動投稿のトリガー（/.test(guide), 'status is not in the guide');
+    // 「現在の状況」は操作のあとに自動で更新される
+    const st = () => text('現在の状況');
+    assert(/■ 現在の状態/.test(st()) && /次の投稿のオチの出やすさ/.test(st()), st());
+    assert(/自動投稿のトリガー（0件）/.test(st()), st());
     L.run('menuSetupTriggers()');
-    assert(/✔ 自動投稿のトリガー（[1-9]/.test(guide()), 'after trigger setup');
+    assert(/✔ 自動投稿のトリガー（[1-9]/.test(st()), 'after trigger setup');
     L.run('testPostEmpathy()');
-    assert(/今日の実施 [1-9]回/.test(guide()) || /今日の実施 0回/.test(guide()), 'status line present after a post');
+    assert(/今日の実施 [0-9]回/.test(st()), 'status line present after a post');
     L.run('menuRemoveTriggers()');
-    assert(/自動投稿のトリガー（0件）/.test(guide()), 'after removal');
+    assert(/自動投稿のトリガー（0件）/.test(st()), 'after removal');
   });
 
   t('diagnose reports missing Loader entry functions (old Loader.gs vs new core)', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()');
-    L.run('globalThis.menuFillEndings = undefined');
-    L.run('menuDiagnose()'); assert(/Loader\.gs に不足: .*menuFillEndings/.test(L.env.alerts[L.env.alerts.length - 1].msg));
+    L.run('globalThis.menuBackup = undefined');
+    L.run('menuDiagnose()'); assert(/Loader\.gs に不足: .*menuBackup/.test(L.env.alerts[L.env.alerts.length - 1].msg));
   });
 
   t('secrets never leak into loader status or logs', () => {

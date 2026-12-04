@@ -1,7 +1,7 @@
 /**
  * Menu.gs
  * スプレッドシートのカスタムメニュー「自動投稿ツール」と、非エンジニア向けの補助機能
- * （APIキー入力・接続チェック・診断・「はじめに」シートの更新・バージョン表示）。
+ * （APIキー入力・接続チェック・診断・「はじめに」「現在の状況」シートの更新・バージョン表示）。
  * 実際の処理は Main.gs / Generator.gs / Poster.gs などにあり、ここは「ボタンの裏側」だけ。
  */
 
@@ -22,18 +22,14 @@ function onOpen() {
         .addItem('抽選で1回投稿（定期実行と同じ）', 'menuRunNow')
     )
     .addSubMenu(
-      ui.createMenu('テーマ')
+      ui.createMenu('テーマ・例文')
         .addItem('テーマを追加生成', 'menuAppendThemes')
-        .addItem('テーマの使用状況を更新', 'menuUpdateUsage')
-        .addSeparator()
-        .addItem('次回オチ案プレビュー', 'menuPreviewEnding')
-        .addItem('過去投稿のオチ型を推定して埋める', 'menuFillEndings')
         .addItem('設定を作り直す（ペルソナ・例文も再生成）', 'menuGenerateFresh')
     )
     .addSubMenu(
       ui.createMenu('メンテナンス')
         .addItem('最新版にアップデート（ツールの更新＋シートの更新）', 'menuMigrate')
-        .addItem('診断を手動で更新（「はじめに」シート）', 'menuDiagnose')
+        .addItem('診断を手動で更新（「現在の状況」シート）', 'menuDiagnose')
         .addSeparator()
         .addItem('スプレッドシートのバックアップを作成', 'menuBackup')
         .addItem('Threadsトークンを今すぐ更新', 'menuRefreshToken')
@@ -220,13 +216,6 @@ function menuAppendThemes() {
   });
 }
 
-function menuUpdateUsage() {
-  menuRun_('テーマ使用状況の更新', function () {
-    updateThemeUsage();
-    notify_('テーマ使用状況の更新', '「テーマ管理」シートの使用回数・最終使用・直近で使用済みを更新しました。');
-  });
-}
-
 // ---------------------------------------------------------------------
 // メンテナンス
 // ---------------------------------------------------------------------
@@ -239,25 +228,6 @@ function menuMigrate() {
     var lines = ['ツールのバージョン: v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_()].concat(r.report);
     if (typeof loader_lastError_ === 'function' && loader_lastError_()) lines.push('', '⚠ 最新版の取得に失敗したため、保存済みのコードで更新しました: ' + loader_lastError_());
     notify_('アップデート完了', lines.join('\n') + (r.backupUrl ? '\n\nバックアップ: ' + r.backupUrl : '') + '\n\nメニューが変わらないときは、シートを再読み込みしてください。');
-  });
-}
-
-function menuPreviewEnding() {
-  menuRun_('次回オチ案プレビュー', function () {
-    notify_('次回オチ案プレビュー', previewNextEnding().join('\n'));
-  });
-}
-
-function menuFillEndings() {
-  menuRun_('過去投稿のオチ型を推定', function () {
-    var dry = fillEndingTypes({ dryRun: true });
-    if (!dry.filled) {
-      notify_('過去投稿のオチ型を推定', '記入できる行はありません（推定できず空欄のまま ' + dry.unknown + '件 / 対象外・記入済み ' + dry.skipped + '件）。');
-      return;
-    }
-    if (!confirm_('過去投稿のオチ型を推定', '「オチの型」が空欄の過去の共感・商品あり ' + dry.filled + '件に、本文の末尾から推定した型を書き込みます。\n（本文などの既存の内容は変更しません。「オチ型の由来」は「推定」になります。推定できない ' + dry.unknown + '件は空欄のままです）\n\n実行しますか？', true)) return;
-    var r = fillEndingTypes({});
-    notify_('過去投稿のオチ型を推定', r.filled + '件に記入しました。');
   });
 }
 
@@ -275,7 +245,7 @@ function menuRefreshToken() {
   });
 }
 
-// 診断は、各操作（投稿・設定・トリガー設定など）のあとに「はじめに」シートへ自動で反映される。
+// 診断は、各操作（投稿・設定・トリガー設定など）のあとに「現在の状況」シートへ自動で反映される。
 // これは「今すぐ確認したい」ときの手動更新。未設定のキーがあれば、設定方法も案内する。
 function menuDiagnose() {
   menuRun_('診断', function () {
@@ -283,18 +253,18 @@ function menuDiagnose() {
     var lines = diagnoseLines_();
     var r = propertyCheckLines_();
     if (r.missing.length) lines.push('', '▼ 未設定のキーがあります', r.lines.join('\n'), '設定方法: メニュー「② APIキー・トークンを設定」（順番に聞かれます）、または Apps Script の「プロジェクトの設定 → スクリプト プロパティ」に追加。値はここには表示されません。');
-    refreshGuideSheet_();
-    notify_('診断結果（「' + SHEET.guide + '」シートにも反映しました）', lines.join('\n'));
+    refreshStatusSheet_();
+    notify_('診断結果（「' + SHEET.status + '」シートにも反映しました）', lines.join('\n'));
   });
 }
 
-// 「はじめに」シートの自動更新（失敗しても本来の処理には影響させない）。シートが無い＝初期セットアップ前は何もしない
+// 「現在の状況」シートの自動更新（失敗しても本来の処理には影響させない）。「はじめに」が無い＝初期セットアップ前は何もしない
 function refreshGuideQuietly_() {
   try {
     if (!getSheet_(SHEET.guide)) return;
-    refreshGuideSheet_();
+    refreshStatusSheet_();
   } catch (e) {
-    try { Logger.log('「はじめに」シートの自動更新に失敗: ' + e.message); } catch (e2) { /* ignore */ }
+    try { Logger.log('「現在の状況」シートの自動更新に失敗: ' + e.message); } catch (e2) { /* ignore */ }
   }
 }
 
@@ -326,7 +296,7 @@ function menuVersion() {
 }
 
 // =====================================================================
-// 診断・「はじめに」シート
+// 診断・「はじめに」「現在の状況」シート
 // =====================================================================
 function diagnoseLines_() {
   var lines = [];
@@ -372,13 +342,37 @@ function diagnoseLines_() {
   return lines;
 }
 
-// 「はじめに」シート: 手順＋現在の状態。ドキュメント用なので毎回上書きする
-function refreshGuideSheet_() {
-  var sheet = ensureSheet_(SHEET.guide);
+// 文章だけのシート（「はじめに」「現在の状況」共通）を書く。「■」で始まる行は見出しとして強調する
+function writeTextSheet_(name, rows, opts) {
+  opts = opts || {};
+  var sheet = ensureSheet_(name);
   sheet.clear();
+  sheet.getRange(1, 1, rows.length, 1).setNumberFormat('@').setValues(rows);
+  sheet.setColumnWidth(1, opts.width || 900);
+  sheet.getRange(1, 1).setFontSize(16).setFontWeight('bold');
+  sheet.getRange(2, 1).setFontColor('#666666');
+  rows.forEach(function (row, i) {
+    var cell = sheet.getRange(i + 1, 1);
+    if (/^■/.test(row[0])) cell.setFontWeight('bold').setBackground('#e8f0fe');
+    else if (opts.colorize && /^✖/.test(row[0])) cell.setFontColor('#c5221f');
+    else if (opts.colorize && /^✔/.test(row[0])) cell.setFontColor('#188038');
+  });
+  sheet.getRange(1, 1, rows.length, 1).setWrap(true).setVerticalAlignment('top');
+  sheet.setHiddenGridlines(true);
+  return sheet;
+}
+
+// 「はじめに」「現在の状況」の両方を作り直す（初期セットアップ・アップデート・設定生成のあと）
+function refreshGuideSheet_() {
+  writeGuideSheet_();
+  refreshStatusSheet_();
+}
+
+// 「はじめに」シート: 手順と使い方の説明（変わらない文章）。ドキュメント用なので毎回上書きする
+function writeGuideSheet_() {
   var rows = [
     [TOOL_NAME],
-    ['バージョン v' + TOOL_VERSION + '（シート構造 v' + SCHEMA_VERSION + '）／ このシートは、投稿や設定などの操作のあとに自動で更新されます（手で書き換えても消えます。今すぐ更新するなら メンテナンス → 診断を手動で更新）'],
+    ['バージョン v' + TOOL_VERSION + ' ／ 今の状態（✔／✖）は「' + SHEET.status + '」シートで確認できます'],
     [''],
     ['■ セットアップ手順（上のメニュー「自動投稿ツール」から順番に）'],
     ['① 初期セットアップ（シート作成）'],
@@ -386,7 +380,7 @@ function refreshGuideSheet_() {
     ['② APIキー・トークンを設定（Claude / Threads / 楽天）'],
     ['③ 接続チェック（すべて ✔ になればOK）'],
     ['④ 設定を生成（プロフィールから、ペルソナ・テーマ・例文をAIが作ります）'],
-    ['　→「テーマ管理」「例文」シートで、内容を確認・編集できます'],
+    ['　→「テーマ管理」「例文」シートに入ります。内容は下の説明を読んで、必要なら編集してください'],
     ['⑤ 自動投稿を開始（トリガー設定）'],
     ['　→ 先に動作を確かめたいときは「テスト」で1回投稿できます（実際に投稿されます）'],
     [''],
@@ -395,6 +389,48 @@ function refreshGuideSheet_() {
     ['・投稿の記録は「投稿履歴」、動作の記録・エラーは「ログ」シート'],
     ['・投稿を一時停止したいときは「設定」シートの「自動投稿をオンにする」を外す'],
     ['・履歴の行を無かったことにしたいときは、「ステータス」を「取消」に書き換える（重複防止の対象から外れます）'],
+    ['・今の状態（トリガー・今日の投稿回数・次のオチの出やすさ）は「' + SHEET.status + '」シート。投稿や設定の操作のあとに自動で更新されます'],
+    [''],
+    ['■「テーマ管理」シートの使い方（何を投稿するかの「話題のストック」）'],
+    ['・種別「共感」「問いかけ」: 共感つぶやき・問いかけ投稿の話題。投稿のたびに1つ選ばれ、AIがその話題で文章を作ります'],
+    ['・種別「商品検索」: 商品あり投稿で、楽天ブックスを探すときの検索キーワードです（「キーワード」「ジャンルID」列）'],
+    ['・「有効」のチェックを外したテーマは使われません。自分で行を足してもOK（種別とテーマを書く）。手で足した行は、設定を作り直しても残ります'],
+    ['・「使用回数」「最終使用」「直近で使用済み」は自動で更新されます（触らなくてOK）。直近で使ったテーマは、同じ話題が続かないように避けられます'],
+    ['・テーマが足りなくなったら、メニュー「テーマ・例文 → テーマを追加生成」（Claude APIの料金がかかります）'],
+    [''],
+    ['■「例文」シートの使い方（AIに見せる「お手本」）'],
+    ['・投稿を作るとき、AIに「この例の温度感・改行のリズム・長さを真似して書いて」と見せるのが例文です。文面そのものや題材はコピーされません'],
+    ['・効果: 例文を変えると、口調・長さ・雰囲気が変わります。自分の過去のお気に入り投稿を入れると、自分らしい文章に近づきます'],
+    ['・種別ごとに、「有効」にチェックが入った例文のうち【上から4件まで】がAIに渡されます。使いたい例を上に、使いたくない例はチェックを外す'],
+    ['・種別ごとに最低1件の有効な例文が必要です（無いと投稿できません）。AIが作った例文は、設定を作り直すと入れ替わります（手で足した行は残ります）'],
+    ['・列の意味: 「シーン」＝その例がどんな場面かのメモ ／「本文」＝親投稿（つぶやき）の文章 ／「子投稿」＝商品あり投稿でコメント欄に付く、リンクへの一言'],
+    ['・「パターン」＝話の型の目印です。例文に型の名前を付けて、AIに「この例はこの型」と伝えます（投稿のたびに、AIがテーマに合うほうの型を選びます）'],
+    ['　　共感：A＝悩み・あるある → ちょっとした救い ／ B＝前向きな出来事・小さな喜びや気づき'],
+    ['　　問いかけ：A＝「A派？B派？」など一言で答えられる質問 ／ B＝「どうしてますか？」とやり方・工夫を聞く質問'],
+    ['　　商品あり：A＝悩み・課題 → 前向きな着地 ／ B＝前向きな出来事・気づき'],
+    ['　　→ AとBの両方の例文があると、どちらの型でも書きやすくなります。迷ったら、そのままで大丈夫です'],
+    ['・「スタンス」（商品あり投稿のみ）＝商品との関わり方です'],
+    ['　　considering（検討）：「これから探してる」「候補にしてる」「よさそう」と、まだ使っていない言い方'],
+    ['　　experience（体験）：「使ってる」「読んでる」と、使った体験としての言い方'],
+    ['　　→ 親投稿と子投稿は、同じスタンスで揃える決まりです。初期設定は体験談を書かせる設定がオフなので、considering の例文だけが使われます（experience の例は使われません）'],
+    ['　　→ 実際に使っている商品だけを紹介する運用のとき、「設定」シートの「体験談（使った・買ってよかった）を書かせる」をオンにすると、experience の例文も使われます'],
+    [''],
+    ['■ 締め方（オチ）の多様化について'],
+    ['・共感・商品あり投稿が、毎回「まあいっか」で終わらないように、オチの型（6種類）を直近の投稿と重ならないよう自動で選んで、AIに指定します'],
+    ['・次の投稿でどの型が選ばれやすいかは「' + SHEET.status + '」シートで見られます。設定のオン／オフは「設定」シートの ENDING_ENABLED'],
+    [''],
+    ['■ 困ったときは'],
+    ['・メニュー「メンテナンス → 診断を手動で更新」で、足りない設定や警告を確認できます（「' + SHEET.status + '」シートにも出ます）'],
+    ['・エラーの詳しい内容は「ログ」シートに残ります'],
+  ];
+  writeTextSheet_(SHEET.guide, rows);
+}
+
+// 「現在の状況」シート: 今の状態（診断）と、次の投稿のオチの出やすさ。操作のあとに自動で書き換わる
+function refreshStatusSheet_() {
+  var rows = [
+    ['現在の状況'],
+    ['最終更新: ' + formatDate_(new Date(), 'yyyy-MM-dd HH:mm') + ' ／ 投稿・設定・トリガー設定などの操作のあとに自動で更新されます（手で書き換えても消えます）。今すぐ更新: メンテナンス → 診断を手動で更新'],
     [''],
     ['■ 現在の状態'],
   ];
@@ -405,11 +441,14 @@ function refreshGuideSheet_() {
     status = ['（診断に失敗しました: ' + e.message + '）'];
   }
   status.forEach(function (l) { rows.push([l]); });
-  sheet.getRange(1, 1, rows.length, 1).setNumberFormat('@').setValues(rows);
-  sheet.setColumnWidth(1, 900);
-  sheet.getRange(1, 1).setFontSize(16).setFontWeight('bold');
-  sheet.getRange(2, 1).setFontColor('#666666');
-  rows.forEach(function (row, i) { if (/^■/.test(row[0])) sheet.getRange(i + 1, 1).setFontWeight('bold').setBackground('#e8f0fe'); });
-  sheet.getRange(1, 1, rows.length, 1).setWrap(true).setVerticalAlignment('top');
-  sheet.setHiddenGridlines(true);
+  rows.push(['']);
+  rows.push(['■ 次の投稿のオチの出やすさ（共感・商品あり投稿で、この確率で締め方を選びます）']);
+  var ending = [];
+  try {
+    ending = previewNextEndingLines_();
+  } catch (e) {
+    ending = ['（取得できませんでした: ' + e.message + '）'];
+  }
+  ending.forEach(function (l) { rows.push([l]); });
+  return writeTextSheet_(SHEET.status, rows, { colorize: true });
 }

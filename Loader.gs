@@ -81,9 +81,6 @@ function menuRunNow() { return loader_call_('menuRunNow', arguments); }
 function menuSetupTriggers() { return loader_call_('menuSetupTriggers', arguments); }
 function menuRemoveTriggers() { return loader_call_('menuRemoveTriggers', arguments); }
 function menuAppendThemes() { return loader_call_('menuAppendThemes', arguments); }
-function menuUpdateUsage() { return loader_call_('menuUpdateUsage', arguments); }
-function menuPreviewEnding() { return loader_call_('menuPreviewEnding', arguments); }
-function menuFillEndings() { return loader_call_('menuFillEndings', arguments); }
 function menuMigrate() { return loader_call_('menuMigrate', arguments, { fresh: true }); }
 function menuBackup() { return loader_call_('menuBackup', arguments); }
 function menuRefreshToken() { return loader_call_('menuRefreshToken', arguments); }

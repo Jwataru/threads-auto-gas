@@ -27,7 +27,7 @@ var CORE_ENTRIES = [
   'menuGenerate', 'menuGenerateFresh',
   'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow',
   'menuSetupTriggers', 'menuRemoveTriggers',
-  'menuAppendThemes', 'menuUpdateUsage', 'menuPreviewEnding', 'menuFillEndings',
+  'menuAppendThemes',
   'menuMigrate', 'menuBackup', 'menuRefreshToken', 'menuDiagnose', 'menuVersion',
   // 予備枠（Loader.gs に menuSlot1〜8 が用意してある。新しいメニュー項目をローダーの貼り替え無しで足したいとき、
   // CORE_SLOTS に「枠名: 実際の関数名」を書き、この一覧にも枠名を足す）
