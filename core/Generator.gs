@@ -380,7 +380,7 @@ function saveGeneratedSettings_(data) {
   // ---- 例文（ペルソナを作り直したときだけ入れ替える。手動の行は残す）
   if (data.persona) {
     var exTable = readTable_(SHEET.examples);
-    var keepEx = exTable.rows.filter(function (r) { return !isAiSource_(r['追加元']); });
+    var keepEx = exTable.rows.filter(function (r) { return !isAiSource_(r['追加元']) && str_(r['本文（親投稿・つぶやき）']).trim(); });
     var rows = [];
     data.persona.productExamples.forEach(function (e) {
       rows.push({ '有効': true, '種別': EXAMPLE_KIND_LABELS.product, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': e.stance, '本文（親投稿・つぶやき）': e.parentText, '子投稿（商品のみ）': e.replyText, '追加元': SOURCE_INITIAL });
@@ -391,7 +391,7 @@ function saveGeneratedSettings_(data) {
     data.persona.questionExamples.forEach(function (e) {
       rows.push({ '有効': true, '種別': EXAMPLE_KIND_LABELS.question, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': '', '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
     });
-    rewriteTable_(SHEET.examples, keepEx.concat(rows));
+    writeExampleSlots_(keepEx.concat(rows));
   }
   updateThemeUsageColumns_();
   resetSettingsCache_();

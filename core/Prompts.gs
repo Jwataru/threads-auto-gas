@@ -322,8 +322,8 @@ function buildSettingsSystemPrompt_(o) {
   var experienceRule = claimOwnExperience
     ? '- 使用体験を書く運用（体験ベース）も許可されている。ただしプロフィールに書かれていない事実は足さない'
     : '- 「買ってよかった」「実際に使った・買った」「本音レポ」のような体験談を書くよう指示しない。商品は「気になってる」「候補にしてる」など検討ベースで紹介する運用なので、体験を装う書き方を促さない（プロフィール文に体験談の表現があっても、それをペルソナに持ち込まない）';
-  var patternNote = examplesPerKind >= 2 ? 'パターンA・B両方を含める' : 'パターンはA・Bどちらでもよい';
-  var patternCount = examplesPerKind + ' 件' + (examplesPerKind >= 2 ? '以上' : '') + '（' + patternNote + '）';
+  var patternNote = examplesPerKind >= 2 ? 'パターンAとBを1件ずつ（話の型を変えて、2件が似た内容にならないようにする）' : 'パターンはA・Bどちらでもよい';
+  var patternCount = examplesPerKind + ' 件（' + patternNote + '）';
   var stanceKinds = claimOwnExperience
     ? '体験ベース（stance=experience）と検討ベース（stance=considering）を、' + examplesPerKind + ' 件ずつ（' + patternNote + '）'
     : '検討ベース（stance=considering）のみ ' + examplesPerKind + ' 件（' + patternNote + '）';

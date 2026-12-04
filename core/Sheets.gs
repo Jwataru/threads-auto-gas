@@ -268,6 +268,107 @@ function rewriteTable_(name, objs) {
   sheet.getRange(2, 1, arr.length, headers.length).setValues(arr);
 }
 
+// ---------------------------------------------------------------------
+// 「例文」シートの枠（商品・共感・問いかけ × 各4枠）
+//   種別ごとに、有効な例文の【上から4件まで】だけが使われる。それが見てわかるよう、あらかじめ4枠ずつ用意しておく
+// ---------------------------------------------------------------------
+var EXAMPLE_KIND_ORDER = ['product', 'empathy', 'question'];
+var EXAMPLE_KIND_BG = { product: '#fff8e1', empathy: '#fce4ec', question: '#e8f0fe' };
+
+// 例文のオブジェクト配列（本文のある行だけ）を、種別ごとの4枠に並べて書き込む。足りない枠は「種別だけ入った空き枠」
+// 手入力で4件より多い種別は、その件数ぶん枠が広がる（5件目以降は使われない）
+function writeExampleSlots_(objs) {
+  var name = SHEET.examples;
+  var sheet = getSheet_(name);
+  if (!sheet) throw new Error('シート「' + name + '」がありません');
+  var schema = getSheetSchemas_()[name];
+  var lastCol = sheet.getLastColumn();
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(trimStr_);
+  var perSlot = INTERNAL.MAX_EXAMPLES_IN_PROMPT;
+  var groups = { product: [], empathy: [], question: [] };
+  var others = [];
+  objs.forEach(function (o) {
+    if (!str_(o['本文（親投稿・つぶやき）']).trim()) return;
+    var k = labelToKey_(EXAMPLE_KIND_LABELS, o['種別']);
+    if (k) groups[k].push(o); else others.push(o);
+  });
+  var flat = [];
+  var spans = [];
+  EXAMPLE_KIND_ORDER.forEach(function (k) {
+    var rows = groups[k].slice();
+    var start = flat.length;
+    while (rows.length < perSlot) rows.push({ '有効': true, '種別': EXAMPLE_KIND_LABELS[k] });
+    rows.forEach(function (o) { flat.push(o); });
+    spans.push({ kind: k, start: start, size: rows.length });
+  });
+  others.forEach(function (o) { flat.push(o); });
+  var arr = flat.map(function (o) {
+    return headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? o[h] : ''; });
+  });
+  var oldLast = sheet.getLastRow();
+  ensureRowCapacity_(sheet, 1 + arr.length);
+  applyColumnFormats_(sheet, 2, arr.length, headers, schema);
+  sheet.getRange(2, 1, arr.length, headers.length).setValues(arr);
+  var rest = oldLast - (1 + arr.length);
+  if (rest > 0) sheet.getRange(2 + arr.length, 1, rest, headers.length).clearContent();
+  styleExampleSlots_(sheet, spans, headers.length);
+  return arr.length;
+}
+
+// 種別ごとの色分けと区切り線、「5件目以降は使われない」ことを示すグレー表示
+function styleExampleSlots_(sheet, spans, lastCol) {
+  try {
+    var maxRows = sheet.getMaxRows();
+    if (maxRows > 1) sheet.getRange(2, 1, maxRows - 1, lastCol).setBackground(null).setBorder(false, false, false, false, false, false);
+    spans.forEach(function (s) {
+      var r = sheet.getRange(2 + s.start, 1, s.size, lastCol);
+      r.setBackground(EXAMPLE_KIND_BG[s.kind]);
+      r.setBorder(true, null, null, null, null, null, '#5f6368', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+    });
+    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(trimStr_);
+    var col = headerIndex_(headers);
+    var A = columnLetter_(col['有効'] + 1), B = columnLetter_(col['種別'] + 1), F = columnLetter_(col['本文（親投稿・つぶやき）'] + 1);
+    var formula = '=AND($' + F + '2<>"",COUNTIFS($' + B + '$2:$' + B + '2,$' + B + '2,$' + A + '$2:$' + A + '2,TRUE,$' + F + '$2:$' + F + '2,"<>")>' + INTERNAL.MAX_EXAMPLES_IN_PROMPT + ')';
+    var rule = SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(formula).setBackground('#dadce0').setFontColor('#80868b').setStrikethrough(true).setRanges([sheet.getRange(2, 1, Math.max(maxRows - 1, 1), lastCol)]).build();
+    sheet.setConditionalFormatRules([rule]);
+  } catch (e) {
+    try { Logger.log('例文シートの色分けに失敗: ' + e.message); } catch (e2) { /* ignore */ }
+  }
+}
+
+function columnLetter_(n) {
+  var s = '';
+  while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+// 既存の「例文」シートを4枠のレイアウトに並べ直す（すでに同じ並びなら何もしない）。戻り値: true=並べ直した
+function layoutExampleSlots_() {
+  var t = readTable_(SHEET.examples);
+  if (!t.sheet) return false;
+  var withBody = t.rows.filter(function (r) { return str_(r['本文（親投稿・つぶやき）']).trim(); });
+  var before = t.rows.map(function (r) { return [r['種別'], str_(r['本文（親投稿・つぶやき）']).trim() ? '1' : '0'].join(':'); }).join('|');
+  var perSlot = INTERNAL.MAX_EXAMPLES_IN_PROMPT;
+  var cnt = { product: 0, empathy: 0, question: 0 };
+  withBody.forEach(function (r) { var k = labelToKey_(EXAMPLE_KIND_LABELS, r['種別']); if (k) cnt[k]++; });
+  var want = [];
+  EXAMPLE_KIND_ORDER.forEach(function (k) {
+    var rows = withBody.filter(function (r) { return labelToKey_(EXAMPLE_KIND_LABELS, r['種別']) === k; });
+    rows.forEach(function (r) { want.push([EXAMPLE_KIND_LABELS[k], '1'].join(':')); });
+    for (var i = rows.length; i < perSlot; i++) want.push([EXAMPLE_KIND_LABELS[k], '0'].join(':'));
+  });
+  withBody.forEach(function (r) { if (!labelToKey_(EXAMPLE_KIND_LABELS, r['種別'])) want.push([r['種別'], '1'].join(':')); });
+  if (before === want.join('|') && t.rows.every(function (r, i) { return r._row === i + 2; })) {
+    // 並びは同じ。色分け・グレー表示の設定だけ最新にする
+    var spans = []; var pos = 0;
+    EXAMPLE_KIND_ORDER.forEach(function (k) { var n = Math.max(cnt[k], perSlot); spans.push({ kind: k, start: pos, size: n }); pos += n; });
+    styleExampleSlots_(t.sheet, spans, t.sheet.getLastColumn());
+    return false;
+  }
+  writeExampleSlots_(withBody);
+  return true;
+}
+
 // 空行（チェックボックスだけの行）を取り除き、データを2行目から詰める。すでに詰まっていれば何もしない。戻り値: 詰めた行数
 // （v1.3.0 までは、設定生成のたびにチェックボックスだけの行が「手入力の行」として残り、実データが 1000 行目より下に押し出される不具合があった）
 // 安全のため、先に新しい位置へ書き込んでから、余った古い行だけを消す
@@ -594,10 +695,10 @@ function syncExampleSheet_() {
     info.sheet.getRange(2, col[h] + 1, rows, 1).setWrap(true).setVerticalAlignment('top');
   });
   setHeaderNotes_(info.sheet, info.headers, {
-    '有効': 'チェックを外した例文はAIに渡されません。種別ごとに、有効な例文の【上から4件まで】が渡されます',
-    '種別': 'どの投稿づくりの「お手本」か（商品あり／共感／問いかけ）',
+    '有効': 'チェックを外した例文はAIに渡されません。種別ごとに4枠あり、有効な例文の【上から4件まで】が渡されます（5件目以降はグレー表示＝使われません）',
+    '種別': 'どの投稿づくりの「お手本」か。色分けされた4枠ずつ（商品・共感・問いかけ）。空き枠には、お気に入りの投稿などを自由に入れられます',
     'シーン': 'その例がどんな場面かのメモ（AIにも渡ります）',
-    'パターン': '話の型の目印。共感: A=悩み→救い／B=前向きな出来事。問いかけ: A=一言で答える質問／B=やり方を聞く質問。商品あり: A=悩み→前向き／B=前向きな出来事。迷ったらそのままでOK',
+    'パターン': '話の型の目印（2種類）。共感: A=悩み→救い／B=前向きな出来事。問いかけ: A=一言で答える質問／B=やり方を聞く質問。商品あり: A=悩み→前向き／B=前向きな出来事。初期生成は A・B を1件ずつ作ります。空き枠に自分の例を足すときは、空欄でもOKです',
     'スタンス': '商品ありのみ。considering=検討（これから探してる・候補にしてる）／experience=体験（使ってる・読んでる）。体験談をオフにしている間は considering の例だけが使われます',
     '本文（親投稿・つぶやき）': 'お手本の文章。AIはこの温度感・改行のリズム・長さを真似します（文面や題材はコピーしません）',
     '子投稿（商品のみ）': '商品あり投稿で、コメント欄に付くリンクへの一言。親投稿と同じスタンスで書く',
@@ -698,10 +799,10 @@ function migrateSheetsCore_(opts) {
   );
   syncProfileSamplesSheet_();
   // 空行（チェックボックスだけの行）で押し下げられたデータを詰める（詰まっていれば何もしない）
-  [SHEET.themes, SHEET.examples].forEach(function (n) {
-    var moved = compactTable_(n);
-    if (moved) report.push('「' + n + '」: 空行を取り除き、' + moved + '行を上に詰めました');
-  });
+  var movedThemes = compactTable_(SHEET.themes);
+  if (movedThemes) report.push('「' + SHEET.themes + '」: 空行を取り除き、' + movedThemes + '行を上に詰めました');
+  // 「例文」は、種別ごとに4枠のレイアウトに並べる（入力済みの例文はそのまま。空き枠が足されるだけ）
+  if (layoutExampleSlots_()) report.push('「' + SHEET.examples + '」: 種別ごと（商品・共感・問いかけ）に4枠のレイアウトに並べました');
 
   // 未適用の移行を順番に（途中で失敗したら、そこまでの適用済みバージョンを記録して止める）
   var applied = before;

@@ -65,7 +65,7 @@ var INTERNAL = {
   CLAUDE_MAX_TOKENS_APPEND: 1500,
   SETTINGS_MAX_ATTEMPTS: 3, // 設定生成の最大試行回数（最初の1回＋やり直し2回）
   APPEND_MAX_ATTEMPTS: 2,
-  EXAMPLES_PER_KIND: 1, // 生成する例文の数（種別ごと）
+  EXAMPLES_PER_KIND: 2, // 生成する例文の数（種別ごと。パターンA・Bを1件ずつ）
   MAX_EXAMPLES_IN_PROMPT: 4, // プロンプトに載せる例文の最大数（種別ごと。手入力の例文が多くてもここまで）
   PRODUCT_CAPTION_MAX_CHARS: 600,
 

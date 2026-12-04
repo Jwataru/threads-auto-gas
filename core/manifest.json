@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.5.1",
+  "coreVersion": "1.6.0",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "13c188f591d2ce3721dfedcaf380433f6d20c9d0569ffec0a5b9f67ff7df956b",
+  "hash": "3c14f36899bf817dba32f8ea94356c81a12280f4fbf4574f428f9f8075e9d6ea",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 5105,
-      "sha256": "3a3f55931d0b70b07864c531a262cb6be216f9c0ef5d50320311859dbf8c7780"
+      "bytes": 5581,
+      "sha256": "197e2f7a7cd2df39a449bcdd23045c56c86ffb15f38e3be2a56f9892b487553e"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 26839,
-      "sha256": "dc1751141eb4479fb49e5045b2afb32ff16236d82766e3559de445bda81ee4ca"
+      "bytes": 26872,
+      "sha256": "cb354f20826755a296957c4c03a0b66596fc52223bb32bd6ee09bf5dfea8242c"
     },
     {
       "name": "Utils.gs",
@@ -32,13 +32,13 @@
     },
     {
       "name": "Sheets.gs",
-      "bytes": 39849,
-      "sha256": "bb80542f28fc7bf15f88fc67b2f41e8d88b4ffdf6cf9e2718d960a6e4e0e8385"
+      "bytes": 46257,
+      "sha256": "a9b7d5a1e5a7233de504aa8fc3f1549865d1fe4fc2eee6670d0a5ca4b1b4ca05"
     },
     {
       "name": "Prompts.gs",
-      "bytes": 60421,
-      "sha256": "f350e64327be800e26b24810d138ff9bd583c5feae7246011b247e31f52df1b5"
+      "bytes": 60449,
+      "sha256": "833f7ddb790e4661305736aa526d3563628680b38bf83da854eed264520337be"
     },
     {
       "name": "Products.gs",
@@ -57,8 +57,8 @@
     },
     {
       "name": "Generator.gs",
-      "bytes": 40998,
-      "sha256": "ca3cd5e4c7e88dcb57eae997925bb234eef70ab573b9f8783d89fe0103e0b2c7"
+      "bytes": 41045,
+      "sha256": "32917f8ca1ac73ac2cf4f5c16356051eb2bf2eedc558a468a29f04c1e2c1b96a"
     },
     {
       "name": "Poster.gs",
@@ -72,8 +72,8 @@
     },
     {
       "name": "Menu.gs",
-      "bytes": 31508,
-      "sha256": "63fc578d6d1c64141e1138572be2473cdb4aac99765b2ba5555009d348af0f2b"
+      "bytes": 31880,
+      "sha256": "2ed7042a9ad9403b288e5da661b85ab527ad8f41edee867c451daf498ff9cafe"
     }
   ]
 }

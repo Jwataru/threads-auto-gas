@@ -56,9 +56,10 @@ function createEnv(opts = {}) {
   };
   const chain = new Proxy({}, { get: (t, k) => (k === 'build' ? () => ({}) : () => chain) });
   const ctx = {
-    Logger: { log: () => {} },
+    Logger: { log: (x) => { (env.loggerLines = env.loggerLines || []).push(String(x)); } },
     console: { log: () => {}, info: () => {}, warn: () => {}, error: () => {} },
     SpreadsheetApp: {
+      BorderStyle: { SOLID: 'SOLID', SOLID_MEDIUM: 'SOLID_MEDIUM' }, newConditionalFormatRule: () => chain,
       getActiveSpreadsheet: () => ss, openById: () => ss, newDataValidation: () => { const b = { _cb: false, requireCheckbox: () => { b._cb = true; return bp; }, build: () => ({ checkbox: b._cb }) }; const bp = new Proxy(b, { get: (t, k) => (k in t ? t[k] : () => bp) }); return bp; },
       getUi: () => ({
         ButtonSet: { OK: 'OK', OK_CANCEL: 'OK_CANCEL', YES_NO: 'YES_NO' }, Button: { OK: 'OK', YES: 'YES', NO: 'NO', CANCEL: 'CANCEL' },

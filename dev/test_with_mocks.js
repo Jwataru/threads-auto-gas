@@ -545,13 +545,14 @@ console.log('== loader');
     assert(run('refreshSettings({confirm:false})').saved);
     const rowsInfo = () => JSON.parse(run("JSON.stringify(['テーマ管理','例文'].map(function (n) { var t = readTable_(n); return { n: t.rows.length, first: t.rows.length ? t.rows[0]._row : 0, last: t.rows.length ? t.rows[t.rows.length - 1]._row : 0, blank: t.rows.filter(function (r) { return !String(r['テーマ／ラベル'] || r['本文（親投稿・つぶやき）'] || '').trim(); }).length }; }))"));
     let info = rowsInfo();
-    assert.strictEqual(info[0].blank + info[1].blank, 0, 'no blank (checkbox-only) rows are treated as data');
+    assert.strictEqual(info[0].blank, 0, 'no blank (checkbox-only) rows are treated as theme data');
+    assert.strictEqual(info[1].blank, 6, 'examples: 2 free slots x 3 kinds');
     assert.strictEqual(info[0].first, 2, 'themes start at row 2'); assert.strictEqual(info[0].last, 1 + info[0].n, 'themes are contiguous');
     assert.strictEqual(info[1].first, 2); assert.strictEqual(info[1].last, 1 + info[1].n);
     const before = info.map(x => x.n);
     assert(run('refreshSettings({confirm:false, fresh:true})').saved);
     info = rowsInfo();
-    assert.strictEqual(info[0].blank + info[1].blank, 0, 'no phantom rows after regeneration');
+    assert.strictEqual(info[0].blank, 0, 'no phantom rows after regeneration'); assert.strictEqual(info[1].blank, 6); assert.strictEqual(info[1].n, 12);
     assert.strictEqual(info[0].first, 2); assert.strictEqual(info[0].last, 1 + info[0].n, 'still contiguous after regeneration');
     assert(info[0].n <= before[0] + 5 && info[0].n >= before[0] - 5, 'no phantom rows accumulate: ' + before[0] + ' -> ' + info[0].n);
     assert.strictEqual(run('appendObjects_(SHEET.themes, [{ \'有効\': true, \'種別\': \'共感\', \'テーマ／ラベル\': \'追記テスト\' }]); lastDataRow_(getSheet_(SHEET.themes))'), 2 + info[0].n);
@@ -566,6 +567,49 @@ console.log('== loader');
     assert.strictEqual(info[0].first, 2); assert.strictEqual(info[0].n, n);
     assert.deepStrictEqual(JSON.parse(run("JSON.stringify(readTable_(SHEET.themes).rows.map(function (r) { return r['テーマ／ラベル']; }))")), texts, 'content and order preserved');
     assert(!/空行を取り除き/.test(run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
+  });
+
+  t('examples sheet: 3 kinds x 4 slots; generation fills A and B per kind; free slots stay; manual rows survive regeneration; legacy 1-per-kind sheets are laid out without losing data', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    const slots = () => JSON.parse(run("JSON.stringify(readTable_(SHEET.examples).rows.map(function (r) { return [r['種別'], r['パターン'], r['追加元'], String(r['本文（親投稿・つぶやき）']).slice(0, 8), r['有効'], r._row]; }))"));
+    let s = slots();
+    assert.strictEqual(s.length, 12); assert.deepStrictEqual(s.map(x => x[0]), ['商品', '商品', '商品', '商品', '共感', '共感', '共感', '共感', '問いかけ', '問いかけ', '問いかけ', '問いかけ']);
+    assert(s.every(x => x[4] === true && x[3] === ''), 'empty slots are enabled but have no body');
+    assert.strictEqual(run('JSON.stringify(loadExamples_())'), '{"product":[],"empathy":[],"question":[]}', 'empty slots are not examples');
+    assert(run('refreshSettings({confirm:false})').saved);
+    s = slots();
+    assert.strictEqual(s.length, 12);
+    ['商品', '共感', '問いかけ'].forEach((k, gi) => {
+      const g = s.slice(gi * 4, gi * 4 + 4);
+      assert(g.every(x => x[0] === k));
+      assert.deepStrictEqual(g.slice(0, 2).map(x => x[1]), ['A', 'B'], k + ' has A then B');
+      assert(g.slice(0, 2).every(x => x[2] === '初期生成' && x[3]) && g.slice(2).every(x => !x[3]), k + ': 2 generated + 2 free');
+    });
+    const ex = JSON.parse(run('JSON.stringify(loadExamples_())'));
+    assert.strictEqual(ex.product.length, 2); assert.strictEqual(ex.empathy.length, 2); assert.strictEqual(ex.question.length, 2);
+    // 空き枠に自分の例文を書く（種別は入っているので本文だけ）→ 使われる。再生成しても残る
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(8, 6).setValue('自分の共感例文です☺️'); sh.getRange(8, 3).setValue('メモ'); })()");
+    assert.strictEqual(JSON.parse(run('JSON.stringify(loadExamples_())')).empathy.length, 3);
+    assert(run('refreshSettings({confirm:false, fresh:true})').saved);
+    s = slots();
+    assert.strictEqual(s.length, 12);
+    const emp = s.slice(4, 8);
+    assert(emp.some(x => /自分の共感例文/.test(x[3])), 'manual example survived regeneration'); assert.strictEqual(emp.filter(x => x[3]).length, 3);
+    assert.strictEqual(emp[0][2] === '' || emp[0][2] === undefined ? 'manual-first' : 'ai-first', 'manual-first', 'manual rows come first within their kind');
+    assert(!(env.loggerLines || []).some(l => /色分けに失敗|並べ替えに失敗/.test(l)), 'styling code runs without errors: ' + (env.loggerLines || []).join(' / '));
+    // 旧版: 各種別1件だけの並び（枠なし）→ アップデートで枠に並ぶ。内容は変わらない
+    const L = fresh('normal'); L.run('setupSheets()');
+    L.run("(function () { var sh = getSheet_(SHEET.examples); var lc = sh.getLastColumn(); sh.getRange(2, 1, 12, lc).clearContent(); var rows = [[true,'商品','S1','A','considering','親1','子1','初期生成'],[true,'共感','S2','B','','共感本文','','初期生成'],[true,'問いかけ','S3','A','','問い本文','','初期生成']]; sh.getRange(2, 1, 3, 8).setValues(rows); })()");
+    const before = JSON.parse(L.run('JSON.stringify(loadExamples_())'));
+    const rep = L.run('runMigration({}).report.join("\\n")');
+    assert(/4枠のレイアウト/.test(rep), rep);
+    const after = JSON.parse(L.run('JSON.stringify(loadExamples_())'));
+    assert.deepStrictEqual(after, before, 'examples unchanged');
+    const rows2 = JSON.parse(L.run("JSON.stringify(readTable_(SHEET.examples).rows.map(function (r) { return [r['種別'], String(r['本文（親投稿・つぶやき）']), r._row]; }))"));
+    assert.strictEqual(rows2.length, 12); assert.deepStrictEqual(rows2.map(x => x[2]), [2,3,4,5,6,7,8,9,10,11,12,13]);
+    assert.strictEqual(rows2[0][1], '親1'); assert.strictEqual(rows2[4][1], '共感本文'); assert.strictEqual(rows2[8][1], '問い本文');
+    assert(!/4枠のレイアウト/.test(L.run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
   });
 
   t('Loader.gs update notice: shown on update when GitHub has a newer Loader.gs (with copy-paste steps); silent when same or unreachable; diagnosis keeps a reminder', () => {
