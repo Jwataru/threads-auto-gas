@@ -77,7 +77,7 @@ function menuSetSecrets() {
       var current = getSecret_(d.key);
       var res = ui.prompt(
         'APIキー・トークンの設定（' + (i + 1) + '/' + SECRET_DEFS.length + '）',
-        d.label + '\n（' + d.hint + '）\n\n' + (current ? '✔ 設定済みです。変更しない場合は空欄のまま「OK」を押してください。' : '✖ 未設定です。') + '\n※「キャンセル」で中断します。',
+        d.label + '\n（' + d.hint + '）\n\n' + (current ? '✔ 設定済みです。変更しない場合は空欄のまま「OK」を押してください。' : (d.required ? '✖ 未設定です。' : '－ 未設定です。商品あり投稿を使わない場合は、空欄のまま「OK」を押してください（共感・問いかけ投稿は楽天なしで使えます）。')) + '\n※「キャンセル」で中断します（ここまでの入力は保存されます）。',
         ui.ButtonSet.OK_CANCEL
       );
       if (res.getSelectedButton() !== ui.Button.OK) break;
@@ -124,7 +124,12 @@ function checkConnections_() {
       return '接続OK（@' + me.username + '）';
     });
   }
-  if (!missingSecrets_(['RAKUTEN_APP_ID', 'RAKUTEN_ACCESS_KEY', 'RAKUTEN_AFFILIATE_ID', 'RAKUTEN_REFERER']).length) {
+  var rkMissing = missingSecrets_(RAKUTEN_KEYS);
+  if (rkMissing.length === RAKUTEN_KEYS.length) {
+    lines.push('－ 楽天API: 未設定（商品あり投稿だけで使います。共感・問いかけ投稿はこのままで使えます）');
+  } else if (rkMissing.length) {
+    lines.push('✖ 楽天API: 一部が未設定です（' + rkMissing.join(', ') + '）。商品あり投稿を使うなら、すべて入力してください');
+  } else {
     check('楽天API（' + getSetting_('PRODUCT_SOURCE') + '）', function () {
       var provider = getProductProvider_(getSetting_('PRODUCT_SOURCE'));
       var r = provider.search({ label: '接続確認', keyword: provider.id === 'books' ? '絵本' : '収納' }, { page: 1, sort: provider.settings.sorts[0] });
@@ -352,7 +357,11 @@ function diagnoseLines_() {
   var sheetsOk = [SHEET.settings, SHEET.generated, SHEET.themes, SHEET.examples, SHEET.history, SHEET.logs].every(function (n) { return !!getSheet_(n); });
   ok(sheetsOk, 'シートの作成（初期セットアップ）');
   var missing = missingSecrets_();
-  ok(!missing.length, 'APIキー・トークン' + (missing.length ? '（未設定: ' + missing.join(', ') + '）' : ''));
+  ok(!missing.length, 'APIキー・トークン（Claude / Threads）' + (missing.length ? '（未設定: ' + missing.join(', ') + '）' : ''));
+  var rkMissing = missingSecrets_(RAKUTEN_KEYS);
+  if (!rkMissing.length) lines.push('✔ 楽天API（商品あり投稿）: 設定済み');
+  else if (rkMissing.length === RAKUTEN_KEYS.length) lines.push('－ 楽天API（商品あり投稿）: 未設定 → 共感・問いかけ投稿のみ使えます（商品あり投稿は、楽天のキーを設定すると使えます）');
+  else lines.push('✖ 楽天API（商品あり投稿）: 一部が未設定です（' + rkMissing.join(', ') + '）→ 商品あり投稿は使えません');
   var kv = sheetsOk ? readGeneratedKv_() : {};
   var hasPersona = !!trimStr_(kv['PERSONA_SUMMARY']);
   ok(hasPersona, '設定の生成（ペルソナ）' + (hasPersona ? '：' + (trimStr_(kv['GENERATED_AT']) || '') : ''));
@@ -375,7 +384,7 @@ function diagnoseLines_() {
   }
   if (sheetsOk) {
     lines.push('・自動投稿: ' + (getSetting_('POST_ENABLED') ? 'オン' : 'オフ') + ' / 今日の実施 ' + countAutoPostsToday_() + '回（上限 ' + getSetting_('DAILY_POST_LIMIT') + '回）');
-    lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE'));
+    lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE') + (productAvailable_() ? '' : '（楽天APIが未設定のため、商品あり投稿は抽選から外れています）'));
   }
   // ローダー（Loader.gs）経由のときの確認: 本体の入口に対応する関数がローダーにあるか／最後の取得エラー
   if (typeof loader_statusLines_ === 'function') {
@@ -443,7 +452,7 @@ function writeGuideSheet_() {
     ['■ セットアップ手順（上のメニュー「自動投稿ツール」から、上から順番に）'],
     ['初期セットアップ → ① シート生成'],
     ['　→「設定」シートの「プロフィール文」「補足設定」を、ご自身のアカウントの内容に書き換える（例は「プロフィール例」シート）'],
-    ['初期セットアップ → ② APIキー・トークン設定（Claude / Threads / 楽天）'],
+    ['初期セットアップ → ② APIキー・トークン設定（Claude / Threads は必須。楽天は商品あり投稿を使うときだけ。使わないなら空欄でOK）'],
     ['初期セットアップ → ③ 接続チェック（すべて ✔ になればOK）'],
     ['初期セットアップ → ④ 設定生成（プロフィールから、ペルソナ・テーマ・例文をAIが作ります）'],
     ['　→「テーマ管理」「例文」シートに入ります。内容は下の説明を読んで、必要なら編集してください'],

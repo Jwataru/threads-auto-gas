@@ -69,10 +69,11 @@ function chooseMode_() {
   var table = [
     { mode: 'empathy', weight: getSetting_('WEIGHT_EMPATHY') },
     { mode: 'question', weight: getSetting_('WEIGHT_QUESTION') },
-    { mode: 'product', weight: getSetting_('WEIGHT_PRODUCT') },
+    { mode: 'product', weight: productAvailable_() ? getSetting_('WEIGHT_PRODUCT') : 0 },
   ];
+  if (!productAvailable_() && getSetting_('WEIGHT_PRODUCT') > 0) logInfo_('楽天APIが未設定のため、今回は商品あり投稿を抽選から外します（共感・問いかけのみ）');
   var total = table.reduce(function (s, t) { return s + t.weight; }, 0);
-  if (!(total > 0)) throw new Error('「設定」シートの投稿比率（共感・問いかけ・商品あり）がすべて0です。どれか1つは1以上にしてください');
+  if (!(total > 0)) throw new Error(productAvailable_() ? '「設定」シートの投稿比率（共感・問いかけ・商品あり）がすべて0です。どれか1つは1以上にしてください' : '投稿できる種類がありません。楽天APIが未設定のため商品あり投稿は使えません。「設定」シートで共感か問いかけの投稿比率を1以上にするか、楽天のキーを設定してください')
   var r = Math.random() * total;
   for (var i = 0; i < table.length; i++) {
     r -= table[i].weight;

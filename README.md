@@ -39,7 +39,7 @@ Threads への投稿を、**スプレッドシート＋Google Apps Script だけ
 |---|---|
 | Claude APIキー（`sk-ant-…`） | Anthropic Console |
 | Threads の長期アクセストークン | Meta for Developers（Threads API） |
-| 楽天：アプリケーションID／アクセスキー／アフィリエイトID／**許可ドメイン（Referer）** | 楽天ウェブサービス・楽天アフィリエイト |
+| 楽天：アプリケーションID／アクセスキー／アフィリエイトID／**許可ドメイン（Referer）**（**商品あり投稿を使うときだけ必要**。未設定でも、共感・問いかけ投稿は使えます） | 楽天ウェブサービス・楽天アフィリエイト |
 
 > 楽天の許可ドメインは、アプリ登録時に設定したURL（例 `https://example.com/`）をそのまま入力します。
 

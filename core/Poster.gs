@@ -422,7 +422,11 @@ function postProduct_(opts) {
   opts = opts || {};
   var dryRun = !!opts.dryRun;
   var runBy = opts.runBy || '手動';
-  var keys = ['ANTHROPIC_API_KEY', 'RAKUTEN_APP_ID', 'RAKUTEN_ACCESS_KEY', 'RAKUTEN_AFFILIATE_ID', 'RAKUTEN_REFERER'];
+  var rkMissing = missingSecrets_(RAKUTEN_KEYS);
+  if (rkMissing.length) {
+    throw new Error('商品あり投稿には楽天APIの設定が必要です（未設定: ' + rkMissing.join(', ') + '）。「初期セットアップ → ② APIキー・トークン設定」で楽天の項目を入力してください。共感・問いかけ投稿は、楽天の設定なしで使えます');
+  }
+  var keys = ['ANTHROPIC_API_KEY'].concat(RAKUTEN_KEYS);
   if (!dryRun) keys.push('ACCESS_TOKEN');
   assertSecrets_(keys);
 

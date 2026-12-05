@@ -718,6 +718,33 @@ console.log('== loader');
     assert.strictEqual(nTrig(), 1, 'start also creates it when missing');
   });
 
+  t('Rakuten keys are optional: without them empathy/question posts work, the lottery skips product posts, product post stops with a clear message, diagnostics are not red', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()'); run('refreshSettings({confirm:false})');
+    ['RAKUTEN_APP_ID', 'RAKUTEN_ACCESS_KEY', 'RAKUTEN_AFFILIATE_ID', 'RAKUTEN_REFERER'].forEach(k => { delete env.props[k]; });
+    assert.deepStrictEqual(JSON.parse(run('JSON.stringify(missingSecrets_())')), [], 'required keys are only Claude / Threads');
+    assert.strictEqual(run('productAvailable_()'), false);
+    ['testPostEmpathy()', 'testPostQuestion()'].forEach(c => { const r = run(c); assert(/成功|親のみ/.test(r.status), c + JSON.stringify(r)); });
+    let msg = ''; try { const r = run('testPostOnce()'); msg = r && r.error ? r.error : JSON.stringify(r); } catch (e) { msg = e.message; }
+    assert(/商品あり投稿には楽天APIの設定が必要/.test(msg) && /共感・問いかけ投稿は、楽天の設定なしで使えます/.test(msg), msg);
+    const modes = new Set(); for (let i = 0; i < 300; i++) modes.add(run('chooseMode_()'));
+    assert(!modes.has('product') && modes.has('empathy') && modes.has('question'), [...modes].join());
+    run('menuCheckConnections()');
+    const cc = JSON.parse(run('JSON.stringify(checkConnections_())')).join('\n');
+    assert(/－ 楽天API: 未設定/.test(cc) && !/✖/.test(cc), cc);
+    const dg = JSON.parse(run('JSON.stringify(diagnoseLines_())')).join('\n');
+    assert(/✔ APIキー・トークン（Claude \/ Threads）/.test(dg) && /－ 楽天API（商品あり投稿）: 未設定/.test(dg) && /抽選から外れています/.test(dg), dg);
+    assert(!/✖ APIキー/.test(dg));
+    // 一部だけ設定 → ✖ で案内（商品あり投稿は使えない）
+    env.props.RAKUTEN_APP_ID = 'x';
+    assert(/✖ 楽天API（商品あり投稿）: 一部が未設定/.test(JSON.parse(run('JSON.stringify(diagnoseLines_())')).join('\n')));
+    // 共感・問いかけの比率が0なら、はっきり案内する
+    delete env.props.RAKUTEN_APP_ID; CUR = { env, run };
+    setSetting('WEIGHT_EMPATHY', 0); setSetting('WEIGHT_QUESTION', 0);
+    let m2 = ''; try { run('chooseMode_()'); } catch (e) { m2 = e.message; }
+    assert(/楽天APIが未設定のため商品あり投稿は使えません/.test(m2), m2);
+  });
+
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
     L.run('onOpen()');

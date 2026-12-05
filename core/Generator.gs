@@ -541,6 +541,10 @@ function evaluateAppend_(o) {
   appendKinds_().forEach(function (k) {
     var cap = k.cap();
     var current = o.totals[k.key];
+    if (o.mode === 'auto' && k.key === 'searchQueries' && !productAvailable_()) {
+      skips.push({ key: k.key, label: k.label, reason: '楽天APIが未設定のため使いません（追加不要）' });
+      return;
+    }
     if (o.mode === 'auto' && !(Number(getSetting_(weightKeyOf[k.key])) > 0)) {
       skips.push({ key: k.key, label: k.label, reason: '投稿比率が0のため使いません（追加不要）' });
       return;

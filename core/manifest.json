@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.8.2",
+  "coreVersion": "1.9.0",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "9ef8070bd5b6bc10e8d6c6900a01b7c365c4f1b39f6f6b5433e6686e6894cc7b",
+  "hash": "fe61e27a74d338592cf55a396efb4b487c2a0d21094dae78d8b00c6202cfba00",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 7678,
-      "sha256": "1cb850b3e6bfd3aa35d86aab0d78e31df9b7a219f9aa7d01b1fe345de177220c"
+      "bytes": 8153,
+      "sha256": "858dcc52044c2f4344b35a082290676ca177cf3ef7d532f989777c864395f2c1"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 27165,
-      "sha256": "2aadf6c28f4cfdba5f56139f92989aaa607aed3569829dc92bc317a63a662b78"
+      "bytes": 27868,
+      "sha256": "314f59d087b8531a54511fd5781c817689eb8cf4b4c3e0a47a82378bb575b82e"
     },
     {
       "name": "Utils.gs",
@@ -57,23 +57,23 @@
     },
     {
       "name": "Generator.gs",
-      "bytes": 41841,
-      "sha256": "bdc1f9cac6d4c45c43258888aaec5897bf67c78392eaef0373abdd6080163d95"
+      "bytes": 42068,
+      "sha256": "611fcc8bdf142f07919165c6ed0b635d010311e4945bdb3de7e7be1e45742972"
     },
     {
       "name": "Poster.gs",
-      "bytes": 28415,
-      "sha256": "75b3abdd8de36637d1b77d34cd8a394b47d2db508ad1fc2014db414448a154c9"
+      "bytes": 28748,
+      "sha256": "982ea312db7851a7a48274f4980700ba10513d2efe30065e41b091b3d8500b5c"
     },
     {
       "name": "Main.gs",
-      "bytes": 17323,
-      "sha256": "72141b38a00935f9c736f44a5a9264964ff34d853ff2300864fe3cbb961e4561"
+      "bytes": 17812,
+      "sha256": "a7b052f51d828408486b6fe62f332d1b1f2345e142e0f8fe6c804b66bc9e4c01"
     },
     {
       "name": "Menu.gs",
-      "bytes": 40953,
-      "sha256": "963bd78345d5beb5811e8e131446a5b4305d933911a3d4747405cccce373f84c"
+      "bytes": 42313,
+      "sha256": "933d3940c3671d2a3e7ef45d52bd8b6e921d0620a0b1c606994e33f0ddea77ba"
     }
   ]
 }

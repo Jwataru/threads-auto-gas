@@ -34,11 +34,13 @@ var SHEET = {
 var SECRET_DEFS = [
   { key: 'ANTHROPIC_API_KEY', label: 'Claude APIキー', required: true, hint: 'sk-ant- で始まるキー' },
   { key: 'ACCESS_TOKEN', label: 'Threads アクセストークン', required: true, hint: '長期トークン（約60日有効。自動更新あり）' },
-  { key: 'RAKUTEN_APP_ID', label: '楽天 アプリケーションID', required: true, hint: '楽天ウェブサービスのアプリID' },
-  { key: 'RAKUTEN_ACCESS_KEY', label: '楽天 アクセスキー', required: true, hint: '楽天ウェブサービスのアクセスキー' },
-  { key: 'RAKUTEN_AFFILIATE_ID', label: '楽天 アフィリエイトID', required: true, hint: '楽天アフィリエイトのID' },
-  { key: 'RAKUTEN_REFERER', label: '楽天 許可ドメイン（Referer）', required: true, hint: '楽天アプリ登録時に許可したURL（例: https://example.com/）' },
+  { key: 'RAKUTEN_APP_ID', label: '楽天 アプリケーションID', required: false, rakuten: true, hint: '楽天ウェブサービスのアプリID（商品あり投稿を使うときだけ必要）' },
+  { key: 'RAKUTEN_ACCESS_KEY', label: '楽天 アクセスキー', required: false, rakuten: true, hint: '楽天ウェブサービスのアクセスキー（商品あり投稿を使うときだけ必要）' },
+  { key: 'RAKUTEN_AFFILIATE_ID', label: '楽天 アフィリエイトID', required: false, rakuten: true, hint: '楽天アフィリエイトのID（商品あり投稿を使うときだけ必要）' },
+  { key: 'RAKUTEN_REFERER', label: '楽天 許可ドメイン（Referer）', required: false, rakuten: true, hint: '楽天アプリ登録時に許可したURL（例: https://example.com/）（商品あり投稿を使うときだけ必要）' },
 ];
+// 楽天のキー（商品あり投稿だけで使う。未設定でも、共感・問いかけ投稿は動く）
+var RAKUTEN_KEYS = ['RAKUTEN_APP_ID', 'RAKUTEN_ACCESS_KEY', 'RAKUTEN_AFFILIATE_ID', 'RAKUTEN_REFERER'];
 // 任意のスクリプトプロパティ: RAKUTEN_BOOKS_ENDPOINT / RAKUTEN_ICHIBA_ENDPOINT（楽天APIのURLが変わったときの上書き用）
 
 // =====================================================================
@@ -327,6 +329,11 @@ function assertSecrets_(keys) {
   }
 }
 
+// 商品あり投稿が使えるか（楽天のキーがすべて設定済みか）
+function productAvailable_() {
+  return !missingSecrets_(RAKUTEN_KEYS).length;
+}
+
 // 必須・任意のスクリプトプロパティの設定状況。戻り値: { lines: [表示用の行], missing: [未設定の必須キー] }（値そのものは返さない）
 function propertyCheckLines_() {
   var lines = [];
@@ -334,7 +341,7 @@ function propertyCheckLines_() {
   SECRET_DEFS.forEach(function (d) {
     var ok = !!getSecret_(d.key);
     if (!ok && d.required) missing.push(d.key);
-    lines.push((ok ? '✔ ' : (d.required ? '✖ ' : '－ ')) + d.key + '（' + d.label + '）' + (ok ? '' : ' ← 未設定：' + d.hint));
+    lines.push((ok ? '✔ ' : (d.required ? '✖ ' : '－ ')) + d.key + '（' + d.label + '）' + (ok ? '' : (d.required ? ' ← 未設定：' : ' ← 未設定（任意）：') + d.hint));
   });
   return { lines: lines, missing: missing };
 }
