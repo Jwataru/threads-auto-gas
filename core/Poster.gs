@@ -194,7 +194,7 @@ function postSingle_(kind, opts) {
   var settings = loadGeneratedSettings_(kind);
   var history = loadHistoryRecords_();
   var windowSize = getSetting_('RECENT_THEME_WINDOW');
-  var picked = pickThemeAvoidingRecent_(isQuestion ? settings.questionThemes : settings.empathyThemes, history, kind, windowSize);
+  var picked = pickThemeAvoidingRecent_(filterThemesForNow_(isQuestion ? settings.questionThemes : settings.empathyThemes), history, kind, windowSize);
   var theme = picked.theme;
   var scenes = recentScenes_(history, kind, getSetting_('RECENT_OPENERS_COUNT'));
   // オチの型（共感のみ。問いかけは最後が質問で終わるので対象外）
@@ -217,7 +217,7 @@ function postSingle_(kind, opts) {
             tool: QUESTION_TWEET_TOOL,
             maxTokens: INTERNAL.CLAUDE_MAX_TOKENS_QUESTION,
             buildUser: function (issues) { return buildQuestionUserPrompt_(theme, issues, scenes); },
-            validate: validateQuestion_,
+            validate: function (t) { return withTimeCheck_(validateQuestion_(t), t, false); },
           }
         : {
             name: '共感つぶやき',
@@ -225,7 +225,7 @@ function postSingle_(kind, opts) {
             tool: EMPATHY_TWEET_TOOL,
             maxTokens: INTERNAL.CLAUDE_MAX_TOKENS_EMPATHY,
             buildUser: function (issues) { return buildEmpathyUserPrompt_(theme, issues, scenes, endingBlock); },
-            validate: function (t) { return withEndingCheck_(validateTweet_(t), t, ending); },
+            validate: function (t) { return withTimeCheck_(withEndingCheck_(validateTweet_(t), t, ending), t, false); },
           }
     );
   } catch (e) {
@@ -383,6 +383,7 @@ function generateCopy_(settings, product, recentOpeners, scenes, ending, endingB
       var copy = normalizeCopy_(res.input);
       var v = validateCopy_(copy, product, recentOpeners);
       v = withEndingCheck_(v, copy.parentText, ending);
+      v = withTimeCheck_(v, copy.parentText + '\n' + copy.replyText, true);
       if (!v.hard.length && !v.soft.length) return copy;
       if (!v.hard.length) {
         lastSoft = copy;
@@ -448,7 +449,7 @@ function postProduct_(opts) {
   var ending = null;
   var textSource = 'ai';
   try {
-    picked = pickProduct_(provider, act.active, settings.searchQueries, gate, avoidKeys, opts.overrides);
+    picked = pickProduct_(provider, act.active, filterQueriesForNow_(settings.searchQueries), gate, avoidKeys, opts.overrides);
     var product = picked.product;
     baseRec = {
       kind: 'product', runBy: runBy, source: source, key: product.key, title: product.title, affiliateUrl: product.affiliateUrl,

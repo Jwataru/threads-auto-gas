@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.9.0",
+  "coreVersion": "1.10.0",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "fe61e27a74d338592cf55a396efb4b487c2a0d21094dae78d8b00c6202cfba00",
+  "hash": "a1f3187c3a7362be95a41671ca79dffd036881ce19bf3ed37693d7b3ccdfe64f",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 8153,
-      "sha256": "858dcc52044c2f4344b35a082290676ca177cf3ef7d532f989777c864395f2c1"
+      "bytes": 8911,
+      "sha256": "54cb9ec347e7899a2884a609d6a205ccc3c390d3f6dd6c2fd075a373af1b5f3c"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 27868,
-      "sha256": "314f59d087b8531a54511fd5781c817689eb8cf4b4c3e0a47a82378bb575b82e"
+      "bytes": 28488,
+      "sha256": "e04d648044c02630d0848741e0cb75ecb177239c34e28e93657d50fd93e82072"
     },
     {
       "name": "Utils.gs",
@@ -32,13 +32,13 @@
     },
     {
       "name": "Sheets.gs",
-      "bytes": 50516,
-      "sha256": "a7dfa66fa813001b08b4b70aa73c1c98fe75076e5538563efb5b95b83e62c31f"
+      "bytes": 51146,
+      "sha256": "99891079ff0b5aa775607a8c521a2c69809186467a3668c2d1a3db23d8e5992a"
     },
     {
       "name": "Prompts.gs",
-      "bytes": 60514,
-      "sha256": "255b43b581477b051425a5ad5263a4fea6dc2e8e7295174474cf57ea1b8953b0"
+      "bytes": 61616,
+      "sha256": "d8c3331353f36344f920964ff9228efa64cbfb89603e7b43cef66fd883902afd"
     },
     {
       "name": "Products.gs",
@@ -62,8 +62,8 @@
     },
     {
       "name": "Poster.gs",
-      "bytes": 28748,
-      "sha256": "982ea312db7851a7a48274f4980700ba10513d2efe30065e41b091b3d8500b5c"
+      "bytes": 28947,
+      "sha256": "d70d88009a236e32ab4ae3c98d76fd7e79a75ac54a247e9caa0b8297c84d689e"
     },
     {
       "name": "Main.gs",
@@ -72,8 +72,13 @@
     },
     {
       "name": "Menu.gs",
-      "bytes": 42313,
-      "sha256": "933d3940c3671d2a3e7ef45d52bd8b6e921d0620a0b1c606994e33f0ddea77ba"
+      "bytes": 43374,
+      "sha256": "a2b422d49734a8423df09e1a38542e10c6ba1a3a7d67b455c5d1374364e00145"
+    },
+    {
+      "name": "TimeSlot.gs",
+      "bytes": 8028,
+      "sha256": "5034b2a9d96cbb8fe8dca15219858af0733553909b0900de8755c71218b37253"
     }
   ]
 }

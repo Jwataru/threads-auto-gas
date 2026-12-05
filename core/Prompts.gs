@@ -325,11 +325,13 @@ function buildSettingsSystemPrompt_(o) {
       '- プロフィールの状況（立場・生活・関心）に寄り添う\n' +
       '- 悩み・あるある系と前向き・うれしい出来事系を、6:4くらいでバランスよく入れる\n' +
       '- 商品の話は含めない。重く暗い題材（虐待・重い病気・離婚・事故など）は避ける\n' +
+      '- 時間帯が決まっている話題（寝かしつけ・夜泣き・朝の支度・登園準備 など）は、その場面が一目でわかる言葉で書く（投稿する時間帯に合うテーマだけを選ぶために使います）。時間帯を問わない話題を半分以上にする\n' +
       '- 15〜20件。重複禁止\n\n' +
       '【questionThemes（問いかけ投稿用の話題）】\n' +
       '- フォロワーが「みんなはどうしてる？」「どっち派？」と聞かれたら、つい答えたくなる話題を、1件あたり20〜40文字程度の一文で書く（例: 「忙しい朝の準備、何から手をつけるか」のような、誰でも一言で答えられる具体的な話題）\n' +
       '- プロフィールのジャンル・ターゲットの悩み・関心・習慣に沿わせる。正解が分かれそうな話題（やり方・好み・工夫・習慣）を選ぶ\n' +
       '- 共感テーマ（empathyThemes）と重複させず、「聞く」ことに向く話題にする。商品の話は含めない。重く暗い題材・政治宗教など対立を煽る題材は避ける\n' +
+      '- 時間帯が決まっている話題（寝かしつけ・夜泣き・朝の支度・登園準備 など）は、その場面が一目でわかる言葉で書く（投稿する時間帯に合うテーマだけを選ぶために使います）。時間帯を問わない話題を半分以上にする\n' +
       '- 15〜20件。重複禁止';
     return [head, themesNote, queriesSection].join('\n\n');
   }
@@ -440,6 +442,7 @@ function buildAppendSystemPrompt_(o) {
     '- 既存テーマと同じ話題の言い換え・同じ場面の別表現は禁止。場面・悩み・登場人物・時間帯・季節・モノなどの切り口を変える',
     '- 共感テーマ・問いかけ話題は、' + SETTINGS_LIMITS.maxThemeChars + '文字以内の一文（目安は20〜40文字）。商品名・ブランド名・URL・ハッシュタグは入れない',
     '- プロフィールの対象読者・ジャンル・口調の方針から外れない。特定の個人や実在の出来事を断定しない',
+    '- 時間帯が決まっている話題（寝かしつけ・夜泣き・朝の支度・登園準備 など）は、その場面が一目でわかる言葉で書く（投稿する時間帯に合うテーマだけを選ぶために使います）。時間帯を問わない話題も混ぜる',
   ];
   if (wants.empathyThemes) parts.push('- 共感テーマ: 日常の「あるある」「前向きな出来事」「ちょっとした悩み」を、ターゲットが自分ごととして感じる場面で書く');
   if (wants.questionThemes) parts.push('- 問いかけ話題: ターゲットが一言で答えられる（二択・やり方・工夫を聞ける）話題にする');
@@ -598,6 +601,8 @@ function buildProductUserPrompt_(product, issues, recentOpeners, recentScenes, e
     product.author ? '著者・アーティスト等: ' + product.author : null,
     caption ? '商品説明: ' + caption : '商品説明: （なし。タイトルから分かる範囲だけで書く）',
   ].filter(function (l) { return l !== null; });
+  var tb = buildTimeBlock_();
+  if (tb) lines.push('', tb);
   if (endingBlock) lines.push('', endingBlock);
   if (recentOpeners && recentOpeners.length) {
     lines.push('', '【子投稿の書き出し：最近使ったものは避ける】');
@@ -653,6 +658,8 @@ function buildEmpathySystemPrompt_(o) {
 
 function buildEmpathyUserPrompt_(theme, issues, recentScenes, endingBlock) {
   var lines = ['【今回の日常テーマ】' + theme];
+  var tb = buildTimeBlock_();
+  if (tb) lines.push('', tb);
   if (endingBlock) lines.push('', endingBlock);
   if (recentScenes && recentScenes.length) {
     lines.push('', '【最近使ったシーン・切り口：これらと違う場面・書き出しにする】');
@@ -720,6 +727,8 @@ function buildQuestionSystemPrompt_(o) {
 
 function buildQuestionUserPrompt_(theme, issues, recentScenes) {
   var lines = ['【今回の話題】' + theme];
+  var tb = buildTimeBlock_();
+  if (tb) lines.push('', tb);
   if (recentScenes && recentScenes.length) {
     lines.push('', '【最近使ったシーン・切り口：これらと違う場面・聞き方にする】');
     recentScenes.forEach(function (c) { lines.push('- ' + c); });

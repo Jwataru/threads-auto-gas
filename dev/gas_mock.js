@@ -41,7 +41,7 @@ function makeSheet(name, ss) {
 }
 
 function createEnv(opts = {}) {
-  const env = { props: {}, sheets: {}, fetchLog: [], handlers: opts.handlers || [], emails: [], triggers: [], slept: 0, uiAnswers: [], menus: [], alerts: [], alertAnswers: [], noFetch: false };
+  const env = { props: {}, sheets: {}, fetchLog: [], handlers: opts.handlers || [], emails: [], triggers: [], slept: 0, uiAnswers: [], menus: [], alerts: [], alertAnswers: [], noFetch: false, fakeHour: 21 };
   const ss = {
     _order: [], _active: null,
     getActiveSheet: () => (ss._active ? env.sheets[ss._active].api : (ss._order[0] ? env.sheets[ss._order[0]].api : null)),
@@ -93,7 +93,9 @@ function createEnv(opts = {}) {
     Utilities: {
       sleep: (ms) => { env.slept += ms; },
       formatDate: (d, tz, fmt) => {
+        if (fmt === 'H' && env.fakeHour !== null && env.fakeHour !== undefined) return String(env.fakeHour);
         const j = new Date(d.getTime() + 9 * 3600e3); const p = (n, l = 2) => String(n).padStart(l, '0');
+        fmt = fmt.replace(/(^|[^H])H(?!H)/g, '$1' + String(j.getUTCHours()));
         return fmt.replace('yyyy', j.getUTCFullYear()).replace('MM', p(j.getUTCMonth() + 1)).replace('dd', p(j.getUTCDate())).replace('HH', p(j.getUTCHours())).replace('mm', p(j.getUTCMinutes())).replace('ss', p(j.getUTCSeconds()));
       },
       computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(s).digest()).map(b => (b > 127 ? b - 256 : b)),

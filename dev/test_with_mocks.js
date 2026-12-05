@@ -745,6 +745,63 @@ console.log('== loader');
     assert(/楽天APIが未設定のため商品あり投稿は使えません/.test(m2), m2);
   });
 
+  t('time-of-day awareness: slots, theme filtering (auto-detected + 時間帯 column override), prompt block, mismatch check, ON/OFF', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()'); run('refreshSettings({confirm:false})');
+    const at = (h) => { env.fakeHour = h; };
+    const slotOf = (h) => { at(h); return run('currentTimeSlot_()'); };
+    assert.deepStrictEqual([4, 5, 10, 11, 15, 16, 18, 19, 23, 0].map(slotOf), ['深夜', '朝', '朝', '昼', '昼', '夕方', '夕方', '夜', '夜', '深夜']);
+    // テーマの自動判定
+    const ts = (txt) => JSON.parse(run('JSON.stringify(timeSlotsOfText_(' + JSON.stringify(txt) + '))'));
+    assert.deepStrictEqual(ts('寝かしつけが長引く夜').slots, ['夜', '深夜']);
+    assert.deepStrictEqual(ts('朝の支度でバタバタ').slots, ['朝']);
+    assert.strictEqual(ts('お昼寝の寝かしつけ'), null, '昼寝 is not night-only');
+    assert.strictEqual(ts('朝の支度から寝かしつけまで一日中バタバタ'), null, 'whole-day text has no slot');
+    assert.strictEqual(ts('最近ハマってる小さな習慣'), null);
+    // 朝: 寝かしつけテーマは除外される
+    at(8);
+    const themes = ['寝かしつけがうまくいかない夜', '朝の支度でバタバタ', '最近の小さな幸せ'];
+    assert.deepStrictEqual(JSON.parse(run('JSON.stringify(filterThemesForNow_(' + JSON.stringify(themes) + '))')), ['朝の支度でバタバタ', '最近の小さな幸せ']);
+    at(21);
+    assert.deepStrictEqual(JSON.parse(run('JSON.stringify(filterThemesForNow_(' + JSON.stringify(themes) + '))')), ['寝かしつけがうまくいかない夜', '最近の小さな幸せ']);
+    // 全部合わないときは、止めずに全部を返す
+    at(8); assert.strictEqual(JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけの悩み','夜泣きが続く']))")).length, 2);
+    // 「時間帯」列の指定が優先（自動判定より）
+    const sh = env.sheets['テーマ管理'].api; const v = env.sheetValues('テーマ管理'); const hc = v[0].indexOf('時間帯'); assert(hc >= 0, 'column exists');
+    const tc = v[0].indexOf('テーマ／ラベル');
+    const rowOf = v.findIndex((r, i) => i > 0 && r[tc]);
+    const label = v[rowOf][tc];
+    sh.getRange(rowOf + 1, hc + 1).setValue('朝・昼'); at(21);
+    assert(!JSON.parse(run('JSON.stringify(filterThemesForNow_(' + JSON.stringify([label, '最近の小さな幸せ']) + '))')).includes(label), 'override excludes at night');
+    at(8); assert(JSON.parse(run('JSON.stringify(filterThemesForNow_(' + JSON.stringify([label, '最近の小さな幸せ']) + '))')).includes(label));
+    sh.getRange(rowOf + 1, hc + 1).setValue('夜'); at(2);
+    assert(JSON.parse(run('JSON.stringify(filterThemesForNow_(' + JSON.stringify([label, '最近の小さな幸せ']) + '))')).includes(label), '夜 also allows 深夜');
+    sh.getRange(rowOf + 1, hc + 1).setValue('指定なし'); sh.getRange(rowOf + 1, tc + 1).setValue('寝かしつけの悩み（指定なしテスト）'); at(8);
+    assert(JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけの悩み（指定なしテスト）', 'x']))")).includes('寝かしつけの悩み（指定なしテスト）'), '指定なし = any time');
+    // プロンプトと文面チェック
+    at(8); const tb = run('buildTimeBlock_()');
+    assert(/【いまの時間帯】朝/.test(tb) && /寝かしつけ・夜泣き/.test(tb), tb);
+    assert(/【いまの時間帯】朝/.test(run("buildEmpathyUserPrompt_('テーマ', [], [], '')")) && /【いまの時間帯】朝/.test(run("buildQuestionUserPrompt_('話題', [], [])")) && /【いまの時間帯】朝/.test(run("buildProductUserPrompt_({title:'t',caption:'c'}, [], [], [], '')")));
+    assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('今日は寝かしつけが大変だった'))")).length, 1, 'night scene in the morning');
+    assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('お昼寝の寝かしつけ成功☺️'))")).length, 0);
+    at(21); assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('朝の支度がバタバタで…'))")).length, 1, 'morning scene at night');
+    assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('寝かしつけ終わった〜☺️'))")).length, 0);
+    // 検証: 共感・問いかけは hard（書き直し）、商品あり投稿は soft
+    assert.strictEqual(JSON.parse(run("JSON.stringify(withTimeCheck_({hard:[],soft:[]}, '朝の支度がバタバタ', false))")).hard.length, 1);
+    assert.strictEqual(JSON.parse(run("JSON.stringify(withTimeCheck_({hard:[],soft:[]}, '朝の支度がバタバタ', true))")).soft.length, 1);
+    // 投稿全体: 朝にAIが「寝かしつけ」を書いたら書き直しになる（モックのAIは毎回その文を返すので、最終的に失敗扱い＝投稿されない）
+    at(8);
+    let failed = false; try { const r = run('testPostQuestion()'); failed = /失敗/.test(r && r.status); } catch (e) { failed = true; }
+    assert(failed, 'morning post mentioning 寝る前 is rejected after retries');
+    at(21); { const r = run('testPostQuestion()'); assert(/成功|親のみ/.test(r.status), 'same text is fine at night: ' + JSON.stringify(r)); }
+    at(8);
+    // オフにすると、すべて無効
+    const sv = env.sheets['設定'].api; const sv2 = env.sheetValues('設定'); const ri = sv2.findIndex(r => r[4] === 'TIME_AWARE_POSTING'); assert(ri > 0, 'setting exists'); sv.getRange(ri + 1, 3).setValue(false); run('resetSettingsCache_()');
+    assert.strictEqual(run('buildTimeBlock_()'), ''); assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('寝かしつけ'))")).length, 0);
+    assert.strictEqual(JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけ']))")).length, 1);
+    assert(/投稿の時間帯への合わせ: OFF/.test(JSON.parse(run('JSON.stringify(diagnoseLines_())')).join('\n')));
+  });
+
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
     L.run('onOpen()');

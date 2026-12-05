@@ -37,7 +37,7 @@ function getSheetSchemas_() {
     textCols: ['値'],
   };
   schemas[S.themes] = {
-    headers: ['有効', '種別', 'テーマ／ラベル', 'キーワード（商品検索のみ）', 'ジャンルID', 'ソート', '使用回数', '最終使用', '直近で使用済み', '追加元', '追加日'],
+    headers: ['有効', '種別', 'テーマ／ラベル', 'キーワード（商品検索のみ）', 'ジャンルID', 'ソート', '使用回数', '最終使用', '直近で使用済み', '追加元', '追加日', '時間帯'],
     widths: [50, 90, 420, 220, 90, 110, 80, 150, 100, 90, 140],
     textCols: ['テーマ／ラベル', 'キーワード（商品検索のみ）', 'ジャンルID', 'ソート'],
     dateCols: ['最終使用', '追加日'],
@@ -758,8 +758,12 @@ function syncThemeSheet_() {
   info.sheet.getRange(2, col['有効'] + 1, rows, 1).setDataValidation(checkboxRule_());
   info.sheet.getRange(2, col['種別'] + 1, rows, 1).setDataValidation(listRule_(['共感', '問いかけ', '商品検索']));
   info.sheet.getRange(2, col['テーマ／ラベル'] + 1, rows, 1).setWrap(true);
+  info.sheet.getRange(2, col['時間帯'] + 1, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['指定なし'].concat(TIME_SLOT_NAMES), true).setAllowInvalid(true).build()
+  );
   setHeaderNotes_(info.sheet, info.headers, {
     '有効': 'チェックを外したテーマは使われません',
+    '時間帯': '任意。このテーマを使う時間帯（朝5〜10時／昼11〜15時／夕方16〜18時／夜19〜23時／深夜0〜4時）。「朝・昼」のように複数書けます。空欄だと、「寝かしつけ」「朝の支度」など時間帯が決まった言葉を含むテーマだけ自動で判定されます。「指定なし」にすると、いつでも使います',
     '種別': '共感／問いかけ＝投稿の話題。商品検索＝商品あり投稿で楽天ブックスを探すキーワード',
     'テーマ／ラベル': '共感・問いかけ＝投稿の話題。商品検索＝検索のラベル（メモ）',
     'キーワード（商品検索のみ）': '種別が「商品検索」のとき、楽天ブックスを探すキーワード',

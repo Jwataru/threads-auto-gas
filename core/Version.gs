@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.9.0';
+var TOOL_VERSION = '1.10.0';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -20,6 +20,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 var CHANGELOG = [
+  { version: '1.10.0', schema: 2, date: '2026-12-05', note: '投稿の時間帯に合わせる機能を追加（朝に寝かしつけ・夜に朝の支度のズレ防止）。①投稿の指示に「いまの時間帯」を追加 ②寝かしつけ・朝の支度など時間帯が決まっているテーマは、合わない時間には選ばない（「テーマ管理」に任意の「時間帯」列を追加。空欄でも言葉から自動判定） ③生成された文面に合わない場面があれば書き直させる。設定「投稿の時間帯に合わせる」（初期値ON）。テーマ生成にも時間帯の注意を追加。変更: TimeSlot.gs（新規）/ Poster.gs / Prompts.gs / Config.gs / Sheets.gs / Menu.gs / Version.gs' },
   { version: '1.9.0', schema: 2, date: '2026-12-05', note: '楽天APIのキーを必須から任意に変更。未設定でも、共感・問いかけ投稿は動く（自動投稿の抽選からは商品あり投稿を外す／商品あり投稿だけが案内つきで止まる）。接続チェック・現在の状況・APIキー設定の案内も対応。シート構造の変更なし。変更: Config.gs / Main.gs / Poster.gs / Generator.gs / Menu.gs / Version.gs' },
   { version: '1.8.2', schema: 2, date: '2026-12-04', note: '不具合修正: 「設定」「テーマ管理」「例文」「生成設定」を書き換えても「現在の状況」が更新されなかった。編集トリガーを追加（「最新版にアップデート」または「自動投稿開始」で自動設定。Loader.gs の貼り替えは不要）。診断に有効／未設定を表示。シート構造の変更なし。変更: Main.gs / Entry.gs / Menu.gs / Version.gs' },
   { version: '1.8.1', schema: 2, date: '2026-12-04', note: '「現在の状況」のテーマ追加生成の判定を、自動追加（設定「テーマを自動で追加する」）と同じ基準（直近の投稿で使っていないテーマが閾値以下）に統一。自動追加のON/OFFも「現在の状況」に表示。投稿比率0の種類は追加の対象外に。設定の説明文を更新（初期値はOFFのまま）。シート構造の変更なし。変更: Menu.gs / Generator.gs / Config.gs / Version.gs' },
