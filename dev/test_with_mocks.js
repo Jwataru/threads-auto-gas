@@ -809,7 +809,7 @@ console.log('== loader');
     run('setupSheets()');
     const keys = () => env.sheetValues('設定').slice(1).map(r => r[4]).filter(Boolean);
     const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
-    assert.strictEqual(VIS.length, 17);
+    assert.strictEqual(VIS.length, 19);
     assert.deepStrictEqual(keys().slice().sort(), VIS.slice().sort(), 'new sheet shows exactly the visible items');
     // 隠れた項目も、既定値で動く
     assert.strictEqual(run("getSetting_('POST_TARGET_MIN')"), 80); assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 30); assert.strictEqual(run("getSetting_('ENDING_ENABLED')"), true);
