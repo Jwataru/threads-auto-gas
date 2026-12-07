@@ -163,7 +163,7 @@ Threads への投稿を、**スプレッドシート＋Google Apps Script だけ
 - 指定した型以外で「まあいっか」系の割り切りが出た場合は、自動でやり直させます。
 - 問いかけ投稿は最後が質問で終わるため対象外です。
 
-**設定**（「設定」シート）：`ENDING_ENABLED`（オチを散らす）／`ENDING_TYPES_ENABLED`（使う型。relax / rule / growth / warm / next / cute）／`ENDING_RECENT_WINDOW`（偏りを見る直近件数）／`ENDING_RELAX_WEIGHT`（割り切りの出やすさ。0で使わない）。
+**設定**：`ENDING_ENABLED`（オチを散らす）／`ENDING_TYPES_ENABLED`（使う型。relax / rule / growth / warm / next / cute）／`ENDING_RECENT_WINDOW`（偏りを見る直近件数）／`ENDING_RELAX_WEIGHT`（割り切りの出やすさ。0で使わない）。購入者が迷わないよう、これらは「設定」シートには出さず初期値で動きます（変えたいときは、`Config.gs` の `SETTING_VISIBLE_KEYS` に足すと表示されます）。
 
 **過去の履歴**：「投稿履歴」の `オチの型` が空欄でもエラーにならず、本文の末尾から推定して偏りの判定に使います（シートへは書き込みません）。空欄のセルへの書き込み（Apps Script のエディタで関数 `fillEndingTypes` を実行。既存の値は上書きせず、`オチ型の由来` は「推定」になる）は任意で、通常は不要です。直近のオチの並びと次回の各型の選ばれやすさ（％）は、「現在の状況」シートにいつも表示されます。
 
@@ -294,7 +294,7 @@ Threads への投稿を、**スプレッドシート＋Google Apps Script だけ
 | ローダーの版 `LOADER_VERSION` | `Loader.gs` | `Loader.gs` を変えたとき |
 
 #### 追加だけで済む変更（`SCHEMA_VERSION` を上げなくてよい）
-- **新しい設定項目**：`Config.gs` の `SETTING_DEFS` に1件足す → マイグレーションで「設定」シートに行が追加されます（既存の「値」は変更されません。説明文・項目名は最新に更新されます）。
+- **新しい設定項目**：`Config.gs` の `SETTING_DEFS` に1件足す。購入者に見せる項目は `SETTING_VISIBLE_KEYS` にも足す（足さない項目はシートに出ず、既定値で動く。過去に値を変えた行だけシートに残る）→ マイグレーションで「設定」シートに行が追加されます（既存の「値」は変更されません。説明文・項目名は最新に更新されます）。
 - **新しい列**：`Sheets.gs` の `getSheetSchemas_()` の該当シートの `headers` に追加 → 不足している見出しが右端に足されます。
 - **新しいシート**：`getSheetSchemas_()` に追加 → 作成されます。
 - 値のデフォルトを変えても、既存の購入者の値は変わりません（これは仕様です。変えたい場合は 6.6 の移行を書く）。

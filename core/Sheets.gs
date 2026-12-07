@@ -665,8 +665,18 @@ function syncSettingsRows_() {
   var sectionLabel = { basic: '基本', advanced: '詳細' };
   var toAdd = [];
   var updatedDocs = 0;
+  var removeRows = [];
+  var keptCustom = [];
   SETTING_DEFS.forEach(function (def) {
     var row = existing[def.key];
+    if (!isSettingVisible_(def.key)) {
+      // 表示しない項目: 初期値のままの行は消す。値を変えてある行は、動作が変わらないよう残す
+      if (row) {
+        if (settingIsDefault_(def, row['値'])) removeRows.push(row._row);
+        else keptCustom.push(def.label);
+      }
+      return;
+    }
     if (!row) {
       toAdd.push({ '区分': sectionLabel[def.section], '項目名': def.label, '値': def.def, '説明': def.desc, 'キー': def.key });
       return;
@@ -680,6 +690,7 @@ function syncSettingsRows_() {
       }
     });
   });
+  removeRows.sort(function (a, b) { return b - a; }).forEach(function (r) { sheet.deleteRow(r); });
   if (toAdd.length) {
     // 値の列はテキスト書式にしてから書く（「8:00」が時刻に化けるのを防ぐ）。bool は checkbox にするので後で上書き
     var start = lastDataRow_(sheet) + 1;
@@ -718,7 +729,15 @@ function syncSettingsRows_() {
   sheet.getRange(2, col['キー'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setFontColor('#999999').setVerticalAlignment('top');
   sheet.getRange(2, col['項目名'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setWrap(true).setVerticalAlignment('top');
   sheet.getRange(2, col['区分'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setVerticalAlignment('top');
-  return { addedRows: toAdd.length, addedHeaders: info.added, updatedDocs: updatedDocs };
+  return { addedRows: toAdd.length, addedHeaders: info.added, updatedDocs: updatedDocs, removedRows: removeRows.length, keptCustom: keptCustom };
+}
+
+// 設定の値が、既定値と同じか（空欄も既定値扱い）
+function settingIsDefault_(def, cur) {
+  var p = parseSettingValue_(def, cur);
+  if (!p.ok) return !!p.empty;
+  var d = def.type === 'list' ? splitList_(def.def) : def.def;
+  return JSON.stringify(p.value) === JSON.stringify(d);
 }
 
 // 「生成設定」シート: 不足しているキー行を足す
@@ -887,6 +906,8 @@ function migrateSheetsCore_(opts) {
 
   var s = syncSettingsRows_();
   report.push('「' + SHEET.settings + '」: 設定行 +' + s.addedRows + '件 / 見出し +' + s.addedHeaders.length + ' / 説明文更新 ' + s.updatedDocs + '件');
+  if (s.removedRows) report.push('「' + SHEET.settings + '」: 通常は変更しない項目 ' + s.removedRows + '件を、シートから外しました（初期値のまま動きます）');
+  if (s.keptCustom.length) report.push('「' + SHEET.settings + '」: 値を変更してある項目は、そのままシートに残しています（' + s.keptCustom.join('、') + '）'); 
   var g = syncGeneratedRows_();
   report.push('「' + SHEET.generated + '」: 行 +' + g.addedRows + '件');
   var th = syncThemeSheet_();

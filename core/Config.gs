@@ -84,6 +84,20 @@ var INTERNAL = {
 //    min/max: int・float の許容範囲（範囲外は既定値に戻して警告）
 //    options: 選択肢（プルダウンになる）
 // =====================================================================
+// 「設定」シートに表示する項目（購入者が触る想定のもの）。ここに無い項目はシートに出さず、既定値で動く
+//   （過去に値を変えた行は、動作が変わらないようシートに残す）
+var SETTING_VISIBLE_KEYS = [
+  'PROFILE_TEXT', 'PROFILE_SUPPLEMENT',
+  'POST_ENABLED', 'POST_HOURS', 'DAILY_POST_LIMIT', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT',
+  'PRODUCT_SOURCE', 'ENFORCE_CASUAL_TONE', 'CLAIM_OWN_EXPERIENCE', 'AFFILIATE_DISCLOSURE',
+  'TIME_AWARE_POSTING', 'AUTO_APPEND_ENABLED', 'ERROR_NOTIFY_EMAIL',
+  'CLAUDE_MODEL', 'BANNED_PHRASES',
+];
+
+function isSettingVisible_(key) {
+  return SETTING_VISIBLE_KEYS.indexOf(key) !== -1;
+}
+
 var SETTING_DEFS = [
   // ---------------- 基本: プロフィール（AIがこれを読んで設定を作る） ----------------
   {

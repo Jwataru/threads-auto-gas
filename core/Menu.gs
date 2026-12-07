@@ -499,7 +499,7 @@ function writeGuideSheet_() {
     [''],
     ['■ 締め方（オチ）の多様化について'],
     ['・共感・商品あり投稿が、毎回「まあいっか」で終わらないように、オチの型（6種類）を直近の投稿と重ならないよう自動で選んで、AIに指定します'],
-    ['・次の投稿でどの型が選ばれやすいかは「' + SHEET.status + '」シートで見られます。設定のオン／オフは「設定」シートの ENDING_ENABLED'],
+    ['・次の投稿でどの型が選ばれやすいかは「' + SHEET.status + '」シートで見られます'],
     [''],
     ['■ 困ったときは'],
     ['・足りない設定や警告は「' + SHEET.status + '」シートに出ます（投稿や設定の操作のあとに自動で更新されます）'],
@@ -601,7 +601,7 @@ function themeAdvice_() {
     else if (/閾値/.test(skipOf[k.key] || '')) out.details.push('✔ ' + base);
     else out.details.push('・' + k.label + '：' + (skipOf[k.key] || '追加は不要です'));
   });
-  out.details.push('・目安: 直近' + window + '回の投稿で使っていないテーマが' + threshold + '件以下になった種類を、追加の対象にします（「設定」シートで変えられます）');
+  out.details.push('・目安: 直近' + window + '回の投稿で使っていないテーマが' + threshold + '件以下になった種類を、追加の対象にします');
   var names = ev.targets.map(function (t) { return t.label; });
   out.needed = names.length > 0;
   var profileChanged = !!trimStr_(kv['PROFILE_HASH']) && trimStr_(kv['PROFILE_HASH']) !== hashText_(getProfileText_());

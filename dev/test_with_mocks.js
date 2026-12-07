@@ -75,7 +75,9 @@ let pass = 0;
 function setSetting(key, value) {
   const { env, run } = CUR;
   const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 5).getValues();
-  const i = vals.findIndex(r => r[4] === key); sh.getRange(i + 1, 3).setValue(value); run('resetSettingsCache_()');
+  let i = vals.findIndex(r => r[4] === key);
+  if (i < 0) { i = vals.length; sh.getRange(i + 1, 1, 1, 5).setValues([['詳細', key, '', '', key]]); } // シートに出さない項目は、行を足して値を入れる（旧版で変更済みの状態）
+  sh.getRange(i + 1, 3).setValue(value); run('resetSettingsCache_()');
 }
 let CUR;
 const t = (name, fn) => { try { fn(); pass++; console.log('  ok  ' + name); } catch (e) { console.log('FAIL  ' + name + '\n' + (e.stack || e).toString().split('\n').slice(0, 6).join('\n')); process.exitCode = 1; } };
@@ -518,7 +520,7 @@ console.log('== loader');
   t('new release is picked up by migrateAll and the sheet follows (additive settings row, data kept)', () => {
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})'); L.run('testPostEmpathy()');
     const histBefore = JSON.stringify(L.env.sheetValues('投稿履歴'));
-    L.remote.edit('Config.gs', x => x.replace("  { key: 'ENDING_ENABLED'", "  { key: 'NEW_FEATURE_FLAG', section: 'advanced', label: '新機能', type: 'bool', def: true, desc: 'テスト用の新しい設定' },\n  { key: 'ENDING_ENABLED'"));
+    L.remote.edit('Config.gs', x => x.replace("  { key: 'ENDING_ENABLED'", "  { key: 'NEW_FEATURE_FLAG', section: 'advanced', label: '新機能', type: 'bool', def: true, desc: 'テスト用の新しい設定' },\n  { key: 'ENDING_ENABLED'").replace("var SETTING_VISIBLE_KEYS = [", "var SETTING_VISIBLE_KEYS = ['NEW_FEATURE_FLAG', "));
     L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '" + TVER + "'", "TOOL_VERSION = '" + TVER_NEXT + "'")); L.remote.publish();
     L.newExecution(); L.run('migrateAll({backup:false})');
     const keys = L.env.sheetValues('設定').map(r => r[4]);
@@ -676,7 +678,7 @@ console.log('== loader');
     assert(/✔ テーマ追加生成は、今は不要です/.test(st) && /■ テーマの残り/.test(st) && /共感テーマ：直近\d+回で未使用 \d+件 \/ 有効 \d+件/.test(st), st);
     assert(/・テーマの自動追加: OFF/.test(st) && /「テーマを自動で追加する」を TRUE に/.test(st), st);
     // 閾値を上げて「残り少ない」状態にする → 追加をおすすめ（OFF のときは手動の案内）
-    const setSetting = (key, val) => { const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値'); v.forEach((row, i) => { if (i > 0 && row[kc] === key) sh.getRange(i + 1, vc + 1).setValue(val); }); };
+    const setSetting = (key, val) => { const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値'); let hit = false; v.forEach((row, i) => { if (i > 0 && row[kc] === key) { hit = true; sh.getRange(i + 1, vc + 1).setValue(val); } }); if (!hit) { sh.getRange(v.length + 1, 1, 1, v.length ? v[0].length : 5).setValues([['詳細', key, val, '', key].concat(new Array(Math.max(0, (v[0] || []).length - 5)).fill(''))]); } };
     setSetting('MIN_UNUSED_THEMES_THRESHOLD', 100); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
     assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「テーマ・例文 → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
     // 自動追加を ON → 「自動で追加します」の表示に変わる
@@ -800,6 +802,32 @@ console.log('== loader');
     assert.strictEqual(run('buildTimeBlock_()'), ''); assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('寝かしつけ'))")).length, 0);
     assert.strictEqual(JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけ']))")).length, 1);
     assert(/投稿の時間帯への合わせ: OFF/.test(JSON.parse(run('JSON.stringify(diagnoseLines_())')).join('\n')));
+  });
+
+  t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    const keys = () => env.sheetValues('設定').slice(1).map(r => r[4]).filter(Boolean);
+    const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
+    assert.strictEqual(VIS.length, 17);
+    assert.deepStrictEqual(keys().slice().sort(), VIS.slice().sort(), 'new sheet shows exactly the visible items');
+    // 隠れた項目も、既定値で動く
+    assert.strictEqual(run("getSetting_('POST_TARGET_MIN')"), 80); assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 30); assert.strictEqual(run("getSetting_('ENDING_ENABLED')"), true);
+    // 旧版の状態を再現: 隠れた項目の行が全部ある（ほぼ既定値・1つだけ変更済み）
+    const sh = env.sheets['設定'].api;
+    const defs = JSON.parse(run("JSON.stringify(SETTING_DEFS.filter(function (d) { return !isSettingVisible_(d.key); }).map(function (d) { return [d.key, d.type, d.def]; }))"));
+    let r0 = env.sheetValues('設定').length;
+    defs.forEach((d, i) => { const val = d[0] === 'COOLDOWN_DAYS' ? 45 : (d[1] === 'list' ? String(d[2]) : d[2]); sh.getRange(r0 + 1 + i, 1, 1, 5).setValues([['詳細', d[0], val, '', d[0]]]); });
+    assert(keys().length > 40, 'legacy sheet has many rows');
+    env.props.TV = 'x';
+    const rep = run('runMigration({}).report.join("\\n")');
+    assert(/通常は変更しない項目 \d+件を、シートから外しました/.test(rep) && /値を変更してある項目は、そのままシートに残しています（同じ商品を再投稿しない日数）/.test(rep), rep);
+    assert.deepStrictEqual(keys().slice().sort(), VIS.concat(['COOLDOWN_DAYS']).sort(), 'only the customized hidden row remains');
+    assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 45, 'customized value still applies'); assert.strictEqual(run("getSetting_('POST_TARGET_MAX')"), 140);
+    const rep2 = run('runMigration({}).report.join("\\n")');
+    assert(!/シートから外しました/.test(rep2), 'second run is a no-op: ' + rep2);
+    // 見える項目の値は触らない
+    assert.strictEqual(run("getSetting_('DAILY_POST_LIMIT')"), 3);
   });
 
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
