@@ -778,6 +778,11 @@ console.log('== loader');
     at(8); assert(JSON.parse(run('JSON.stringify(filterThemesForNow_(' + JSON.stringify([label, '最近の小さな幸せ']) + '))')).includes(label));
     sh.getRange(rowOf + 1, hc + 1).setValue('夜'); at(2);
     assert(JSON.parse(run('JSON.stringify(filterThemesForNow_(' + JSON.stringify([label, '最近の小さな幸せ']) + '))')).includes(label), '夜 also allows 深夜');
+    // 空欄は「自動判定」と表示される（空欄と同じ扱い＝文章から判定）。新しい行も同じ
+    sh.getRange(rowOf + 1, hc + 1).setValue(''); run('syncThemeSheet_()');
+    assert.strictEqual(env.sheetValues('テーマ管理')[rowOf][hc], '自動判定', 'blank becomes 自動判定');
+    sh.getRange(rowOf + 1, tc + 1).setValue('寝かしつけの悩み（自動判定テスト）'); at(8);
+    assert(!JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけの悩み（自動判定テスト）', 'x']))")).includes('寝かしつけの悩み（自動判定テスト）'), '自動判定 still detects 寝かしつけ');
     sh.getRange(rowOf + 1, hc + 1).setValue('指定なし'); sh.getRange(rowOf + 1, tc + 1).setValue('寝かしつけの悩み（指定なしテスト）'); at(8);
     assert(JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけの悩み（指定なしテスト）', 'x']))")).includes('寝かしつけの悩み（指定なしテスト）'), '指定なし = any time');
     // プロンプトと文面チェック

@@ -7,6 +7,8 @@
 // =====================================================================
 
 var TIME_SLOT_NAMES = ['朝', '昼', '夕方', '夜', '深夜'];
+// 「テーマ管理」の「時間帯」列の初期表示。テーマの文章から自動で判定する（空欄も同じ扱い）
+var SLOT_AUTO_LABEL = '自動判定';
 
 // 時間帯: 朝 5〜10時 / 昼 11〜15時 / 夕方 16〜18時 / 夜 19〜23時 / 深夜 0〜4時（スクリプトのタイムゾーン）
 function currentTimeSlot_(ms) {
@@ -47,7 +49,7 @@ function timeSlotsOfText_(text) {
 // 「テーマ管理」の「時間帯」列の指定が、いまの時間帯に合うか。空欄＝指定なし
 function slotOverrideAllows_(override, slot) {
   var o = trimStr_(override);
-  if (!o || o === '指定なし') return true;
+  if (!o || o === SLOT_AUTO_LABEL || o === '指定なし') return true;
   if (o.indexOf(slot) !== -1) return true;
   if (slot === '深夜' && o.indexOf('夜') !== -1) return true;
   return false;
@@ -60,7 +62,7 @@ function loadThemeSlotOverrides_() {
   if (!t.sheet || t.headers.indexOf('時間帯') === -1) return out;
   t.rows.forEach(function (r) {
     var o = trimStr_(r['時間帯']);
-    if (!o) return;
+    if (!o || o === SLOT_AUTO_LABEL) return;
     var text = trimStr_(r['テーマ／ラベル']) || trimStr_(r['キーワード（商品検索のみ）']);
     if (text) out[text] = o;
   });

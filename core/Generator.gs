@@ -368,6 +368,7 @@ function saveGeneratedSettings_(data) {
       'キーワード（商品検索のみ）': keyword || '',
       'ジャンルID': genreId || '',
       'ソート': '',
+      '時間帯': SLOT_AUTO_LABEL,
       '追加元': SOURCE_INITIAL,
       '追加日': now,
     });
@@ -669,7 +670,7 @@ function saveAppendedThemes_(added) {
   var now = new Date();
   var rows = [];
   var push = function (kind, text, keyword, genreId) {
-    rows.push({ '有効': true, '種別': THEME_KIND_LABELS[kind], 'テーマ／ラベル': text, 'キーワード（商品検索のみ）': keyword || '', 'ジャンルID': genreId || '', 'ソート': '', '追加元': SOURCE_APPENDED, '追加日': now });
+    rows.push({ '有効': true, '種別': THEME_KIND_LABELS[kind], 'テーマ／ラベル': text, 'キーワード（商品検索のみ）': keyword || '', 'ジャンルID': genreId || '', 'ソート': '', '時間帯': SLOT_AUTO_LABEL, '追加元': SOURCE_APPENDED, '追加日': now });
   };
   added.searchQueries.forEach(function (q) { push('search', q.label, q.keyword, q.genreId); });
   added.empathyThemes.forEach(function (t) { push('empathy', t); });

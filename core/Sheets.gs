@@ -814,11 +814,18 @@ function syncThemeSheet_() {
   info.sheet.getRange(2, col['種別'] + 1, rows, 1).setDataValidation(listRule_(['共感', '問いかけ', '商品検索']));
   info.sheet.getRange(2, col['テーマ／ラベル'] + 1, rows, 1).setWrap(true);
   info.sheet.getRange(2, col['時間帯'] + 1, rows, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(['指定なし'].concat(TIME_SLOT_NAMES), true).setAllowInvalid(true).build()
+    SpreadsheetApp.newDataValidation().requireValueInList([SLOT_AUTO_LABEL, '指定なし'].concat(TIME_SLOT_NAMES), true).setAllowInvalid(true).build()
   );
+  // 「時間帯」が空欄のテーマには「自動判定」と入れる（空欄と同じ扱い。自動で判定していることが見てわかるように）
+  var tt = readTable_(name);
+  tt.rows.forEach(function (r) {
+    if (trimStr_(r['時間帯'])) return;
+    if (!trimStr_(r['テーマ／ラベル']) && !trimStr_(r['キーワード（商品検索のみ）'])) return;
+    info.sheet.getRange(r._row, col['時間帯'] + 1).setValue(SLOT_AUTO_LABEL);
+  });
   setHeaderNotes_(info.sheet, info.headers, {
     '有効': 'チェックを外したテーマは使われません',
-    '時間帯': '任意。このテーマを使う時間帯（朝5〜10時／昼11〜15時／夕方16〜18時／夜19〜23時／深夜0〜4時）。「朝・昼」のように複数書けます。空欄だと、「寝かしつけ」「朝の支度」など時間帯が決まった言葉を含むテーマだけ自動で判定されます。「指定なし」にすると、いつでも使います',
+    '時間帯': '任意。このテーマを使う時間帯（朝5〜10時／昼11〜15時／夕方16〜18時／夜19〜23時／深夜0〜4時）。「朝・昼」のように複数書けます。「自動判定」のままだと、「寝かしつけ」「朝の支度」など時間帯が決まった言葉を含むテーマだけ、その時間帯に使います（言葉が無いテーマはいつでも使います）。「指定なし」にすると、いつでも使います',
     '種別': '共感／問いかけ＝投稿の話題。商品検索＝商品あり投稿で楽天ブックスを探すキーワード',
     'テーマ／ラベル': '共感・問いかけ＝投稿の話題。商品検索＝検索のラベル（メモ）',
     'キーワード（商品検索のみ）': '種別が「商品検索」のとき、楽天ブックスを探すキーワード',

@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.12.2';
+var TOOL_VERSION = '1.12.3';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -20,6 +20,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 var CHANGELOG = [
+  { version: '1.12.3', schema: 2, date: '2026-12-11', note: '「テーマ管理」の「時間帯」列が空欄のままだと自動判定されているか分かりにくいため、初期表示を「自動判定」に（空欄と同じ扱い。既存の空欄もアップデートで「自動判定」になる）。変更: TimeSlot.gs / Sheets.gs / Generator.gs / Menu.gs / Version.gs' },
   { version: '1.12.2', schema: 2, date: '2026-12-11', note: '「設定」「生成設定」シートの「キー」列を非表示に（内部の照合用なので列は残す）。「最終生成日時」は表示に戻した。変更: Sheets.gs / Version.gs' },
   { version: '1.12.1', schema: 2, date: '2026-12-11', note: '「生成設定」シートから、生成時のプロフィール指紋・最終生成日時・生成に使ったモデルの行を削除（内部に移動。プロフィール変更の警告は従来どおり動く）。変更: Sheets.gs / Version.gs' },
   { version: '1.12.0', schema: 2, date: '2026-12-11', note: '初期値を変更: Claudeのモデルを claude-haiku-5-5 に、商品の取得元を ichiba に（すでに設定済みの購入者の値は変わらない）。「生成設定」シートから、（退避）前回のペルソナ・適用済みのシート構造バージョン・最後にマイグレーションしたツールバージョンの行を削除（バージョンの記録は内部に移動）。変更: Config.gs / Sheets.gs / Generator.gs / Menu.gs / Version.gs' },
