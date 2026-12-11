@@ -815,7 +815,7 @@ console.log('== loader');
     assert.strictEqual(run("getSetting_('CLAUDE_MODEL')"), 'claude-haiku-5-5');
     assert.strictEqual(run("getSetting_('PRODUCT_SOURCE')"), 'ichiba');
     const gkeys = () => env.sheetValues('生成設定').slice(1).map(r => r[3]).filter(Boolean);
-    ['PREV_PERSONA_SUMMARY', 'SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH', 'GENERATED_MODEL'].forEach(k => assert(!gkeys().includes(k), k + ' must not be on the sheet'));
+    ['PREV_PERSONA_SUMMARY', 'SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH'].forEach(k => assert(!gkeys().includes(k), k + ' must not be on the sheet'));
     // 旧版のシートを再現（3行が残っている）
     const sh = env.sheets['生成設定'].api;
     const r0 = env.sheetValues('生成設定').length;
@@ -823,11 +823,29 @@ console.log('== loader');
     run('syncGeneratedRows_()');
     ['PREV_PERSONA_SUMMARY', 'SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH'].forEach(k => assert(!gkeys().includes(k), k + ' removed from legacy sheet'));
     assert.strictEqual(run("readGeneratedKv_()['SCHEMA_VERSION_APPLIED']"), '2', 'legacy value carried over');
-    assert(gkeys().includes('GENERATED_AT'), '最終生成日時 stays visible');
+    assert(gkeys().includes('GENERATED_AT') && gkeys().includes('GENERATED_MODEL'), '最終生成日時・生成に使ったモデル stay visible');
     assert.strictEqual(run("readGeneratedKv_()['PROFILE_HASH']"), 'abc', 'profile hash carried over');
     run("writeGeneratedKv_('SCHEMA_VERSION_APPLIED', 3)");
     assert.strictEqual(run('getAppliedSchemaVersion_()'), 3);
     assert(!gkeys().includes('SCHEMA_VERSION_APPLIED'), 'writing does not re-add the row');
+  });
+
+  t('更新履歴シート: 初回は1行、アップデートでは新しい版の分だけ（新しいものが上・「変更:」以降は出さない・2回目は増えない）', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    const rows = () => env.sheetValues('更新履歴').slice(1).filter(r => r[1]);
+    assert.deepStrictEqual(env.sheetValues('更新履歴')[0], ['日時', 'バージョン', '内容']);
+    assert.strictEqual(rows().length, 1); assert.strictEqual(rows()[0][1], 'v' + run('TOOL_VERSION')); assert(/初期セットアップ/.test(rows()[0][2]));
+    // 1.11.1 からのアップデートを再現
+    run("writeGeneratedKv_('TOOL_VERSION_APPLIED', '1.11.1')");
+    run('runMigration({})');
+    const vs = rows().map(r => r[1]);
+    assert.deepStrictEqual(vs.slice(0, 5), ['v1.13.0', 'v1.12.3', 'v1.12.2', 'v1.12.1', 'v1.12.0'].filter(v => vs.includes(v)).slice(0, 5), 'newest first');
+    assert(vs.includes('v1.12.0') && !vs.includes('v1.11.1'), 'only newer versions: ' + vs.join(','));
+    assert(rows().every(r => r[0] && !/変更[:：]/.test(r[2])), 'date set, developer file list removed');
+    const n = rows().length;
+    run('runMigration({})');
+    assert.strictEqual(rows().length, n, 'same version again adds nothing');
   });
 
   t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {

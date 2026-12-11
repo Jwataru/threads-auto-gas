@@ -53,6 +53,12 @@ function getSheetSchemas_() {
     textCols: ['本文（親投稿）', '子投稿', '商品キー', '補助キー', '親投稿ID', '子投稿ID', 'テーマ／検索', '商品名', 'シーン', '検索条件', '選出理由', '備考', 'オチの型', 'オチ型の由来', 'ツールver'],
     dateCols: ['投稿日時'],
   };
+  schemas[S.changes] = {
+    headers: ['日時', 'バージョン', '内容'],
+    widths: [150, 90, 900],
+    textCols: ['バージョン', '内容'],
+    dateCols: ['日時'],
+  };
   schemas[S.logs] = {
     headers: ['日時', 'レベル', '実行', 'メッセージ'],
     widths: [150, 70, 160, 900],
@@ -548,7 +554,7 @@ function readGeneratedKv_() {
 
 // 購入者に見せない内部用のキー（アップデート判定の記録）。「生成設定」シートには出さず、スクリプトプロパティに持つ
 var HIDDEN_KV_PREFIX = 'GEN_';
-var HIDDEN_GENERATED_KEYS = ['SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH', 'GENERATED_MODEL'];
+var HIDDEN_GENERATED_KEYS = ['SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH'];
 // 以前の版で作られ、いまは不要になった行（同期のときにシートから消す）
 var RETIRED_GENERATED_KEYS = ['PREV_PERSONA_SUMMARY'];
 
@@ -583,6 +589,7 @@ var GENERATED_KEYS = [
   { key: 'PERSONA_SUMMARY', label: '発信者像（ペルソナ）', desc: 'AIが投稿文を書くときの土台。自由に編集できます。「設定を生成」を実行すると作り直されます' },
   { key: 'PRODUCT_SOURCE_AT_GENERATION', label: '生成時の商品取得元', desc: '自動入力。取得元を変えたのに検索テーマが古いままのときに警告します' },
   { key: 'GENERATED_AT', label: '最終生成日時', desc: '自動入力' },
+  { key: 'GENERATED_MODEL', label: '生成に使ったモデル', desc: '自動入力' },
   { key: 'LAST_APPEND_AT', label: '最終テーマ追加日時', desc: '自動入力' },
   { key: 'MIGRATED_AT', label: '最終マイグレーション日時', desc: '自動入力' },
 ];
@@ -786,7 +793,7 @@ function syncGeneratedRows_() {
   }
   var toAdd = [];
   GENERATED_KEYS.forEach(function (g) {
-    if (!have[g.key]) toAdd.push({ '項目名': g.label, '値': '', '説明': g.desc, 'キー': g.key });
+    if (!have[g.key]) toAdd.push({ '項目名': g.label, '値': getSecret_(HIDDEN_KV_PREFIX + g.key) || '', '説明': g.desc, 'キー': g.key });
   });
   if (toAdd.length) appendObjects_(name, toAdd);
   // 説明文は最新に
@@ -873,6 +880,31 @@ function syncHistorySheet_() {
   var info = syncOneSheet_(name, getSheetSchemas_()[name]);
   info.sheet.setFrozenColumns(3);
   return { addedHeaders: info.added };
+}
+
+// 「更新履歴」: アップデートで何が変わったかを、購入者に見える形で残す（新しいものが上）。
+//   日時＝そのバージョンをこのシートに反映した日時。内容は CHANGELOG の文（開発者向けの「変更:」以降は除く）
+//   前回までのバージョンより新しいものだけを追加する（同じバージョンで2回実行しても増えない）
+function recordChangeHistory_(beforeTool, seed) {
+  var name = SHEET.changes;
+  var info = syncOneSheet_(name, getSheetSchemas_()[name]);
+  setHeaderNotes_(info.sheet, info.headers, { '日時': 'このバージョンをシートに反映した日時', 'バージョン': 'ツールのバージョン', '内容': '変更内容' });
+  if (beforeTool === TOOL_VERSION) return 0;
+  var now = formatDate_(new Date());
+  var clean = function (note) { return String(note || '').replace(/\s*変更[:：].*$/, '').trim(); };
+  var fresh = [];
+  if (!beforeTool) {
+    var cur = CHANGELOG.filter(function (c) { return c.version === TOOL_VERSION; })[0];
+    fresh.push({ '日時': now, 'バージョン': 'v' + TOOL_VERSION, '内容': (seed ? '初期セットアップ。' : 'この版から更新履歴を記録します。') + (cur ? ' ' + clean(cur.note) : '') });
+  } else {
+    CHANGELOG.filter(function (c) { return versionLess_(beforeTool, c.version) && !versionLess_(TOOL_VERSION, c.version); })
+      .sort(function (a, b) { return versionLess_(a.version, b.version) ? 1 : -1; })
+      .forEach(function (c) { fresh.push({ '日時': now, 'バージョン': 'v' + c.version, '内容': clean(c.note) }); });
+  }
+  if (!fresh.length) return 0;
+  var t = readTable_(name);
+  rewriteTable_(name, fresh.concat(t.rows.filter(function (r) { return trimStr_(r['バージョン']) || trimStr_(r['内容']); })));
+  return fresh.length;
 }
 
 // 「プロフィール例」: ドキュメント用のシート。毎回最新の内容に書き換える（ユーザーのデータではない）
@@ -989,6 +1021,8 @@ function migrateSheetsCore_(opts) {
   writeGeneratedKv_('TOOL_VERSION_APPLIED', TOOL_VERSION);
   writeGeneratedKv_('MIGRATED_AT', formatDate_(new Date()));
 
+  var recorded = recordChangeHistory_(beforeTool, !!opts.seed);
+  if (recorded) report.push('「' + SHEET.changes + '」: ' + recorded + '件を記録しました');
   report.push('構造バージョン: v' + before + ' → v' + applied + ' / ツール: ' + (beforeTool || '（未記録）') + ' → ' + TOOL_VERSION);
   resetSettingsCache_();
   return report;

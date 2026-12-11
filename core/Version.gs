@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.12.3';
+var TOOL_VERSION = '1.13.0';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -19,7 +19,9 @@ var SCHEMA_VERSION = 2;
 var REQUIRED_LOADER_VERSION = '1.0.0';
 
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
+// ※ note は購入者に「更新履歴」シートで見える文。何が変わったかを、購入者の言葉で書く（ファイル名などは「変更:」以降に書く。シートには出ない）
 var CHANGELOG = [
+  { version: '1.13.0', schema: 2, date: '2026-12-11', note: '「更新履歴」シートを追加: アップデートのたびに、日時・バージョン・変更内容を記録します（新しいものが上）。「生成設定」の「生成に使ったモデル」を表示に戻した。変更: Sheets.gs / Config.gs / Menu.gs / Version.gs' },
   { version: '1.12.3', schema: 2, date: '2026-12-11', note: '「テーマ管理」の「時間帯」列が空欄のままだと自動判定されているか分かりにくいため、初期表示を「自動判定」に（空欄と同じ扱い。既存の空欄もアップデートで「自動判定」になる）。変更: TimeSlot.gs / Sheets.gs / Generator.gs / Menu.gs / Version.gs' },
   { version: '1.12.2', schema: 2, date: '2026-12-11', note: '「設定」「生成設定」シートの「キー」列を非表示に（内部の照合用なので列は残す）。「最終生成日時」は表示に戻した。変更: Sheets.gs / Version.gs' },
   { version: '1.12.1', schema: 2, date: '2026-12-11', note: '「生成設定」シートから、生成時のプロフィール指紋・最終生成日時・生成に使ったモデルの行を削除（内部に移動。プロフィール変更の警告は従来どおり動く）。変更: Sheets.gs / Version.gs' },
