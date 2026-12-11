@@ -538,11 +538,26 @@ function readGeneratedKv_() {
     var k = trimStr_(r['キー']);
     if (k) out[k] = r['値'];
   });
+  // シートに出さない内部用のキー（スクリプトプロパティ保存）。古い版でシートに残っている値は、プロパティが空のときだけ使う
+  HIDDEN_GENERATED_KEYS.forEach(function (k) {
+    var v = getSecret_(HIDDEN_KV_PREFIX + k);
+    if (v) out[k] = v;
+  });
   return out;
 }
 
+// 購入者に見せない内部用のキー（アップデート判定の記録）。「生成設定」シートには出さず、スクリプトプロパティに持つ
+var HIDDEN_KV_PREFIX = 'GEN_';
+var HIDDEN_GENERATED_KEYS = ['SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH', 'GENERATED_MODEL'];
+// 以前の版で作られ、いまは不要になった行（同期のときにシートから消す）
+var RETIRED_GENERATED_KEYS = ['PREV_PERSONA_SUMMARY'];
+
 // 「生成設定」シートに値を書く（無ければ追加）。label・desc は新規追加時のみ使う
 function writeGeneratedKv_(key, value, label, desc) {
+  if (HIDDEN_GENERATED_KEYS.indexOf(key) !== -1) {
+    setSecret_(HIDDEN_KV_PREFIX + key, value);
+    return;
+  }
   var t = readTable_(SHEET.generated);
   if (!t.sheet) throw new Error('シート「' + SHEET.generated + '」がありません。メニュー「初期セットアップ → ① シート生成」を実行してください');
   var valCol = t.headers.indexOf('値') + 1;
@@ -556,16 +571,19 @@ function writeGeneratedKv_(key, value, label, desc) {
 }
 
 // 生成設定シートで管理するキーの定義（label/desc は説明用。値は初回は空）
+// 内部の照合に使う「キー」列は、購入者に見せない（列は残し、非表示にする）
+function hideKeyColumn_(sheet) {
+  var lastCol = sheet.getLastColumn();
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(trimStr_);
+  var i = headers.indexOf('キー');
+  if (i !== -1) sheet.hideColumns(i + 1);
+}
+
 var GENERATED_KEYS = [
-  { key: 'PERSONA_SUMMARY', label: '発信者像（ペルソナ）', desc: 'AIが投稿文を書くときの土台。自由に編集できます。「設定を生成」を実行すると作り直されます（前回の内容は PREV_PERSONA_SUMMARY に退避）' },
-  { key: 'PROFILE_HASH', label: '生成時のプロフィール指紋', desc: '自動入力。プロフィールを書き換えた後に「設定を生成」を忘れていると警告するために使います' },
+  { key: 'PERSONA_SUMMARY', label: '発信者像（ペルソナ）', desc: 'AIが投稿文を書くときの土台。自由に編集できます。「設定を生成」を実行すると作り直されます' },
   { key: 'PRODUCT_SOURCE_AT_GENERATION', label: '生成時の商品取得元', desc: '自動入力。取得元を変えたのに検索テーマが古いままのときに警告します' },
   { key: 'GENERATED_AT', label: '最終生成日時', desc: '自動入力' },
-  { key: 'GENERATED_MODEL', label: '生成に使ったモデル', desc: '自動入力' },
   { key: 'LAST_APPEND_AT', label: '最終テーマ追加日時', desc: '自動入力' },
-  { key: 'PREV_PERSONA_SUMMARY', label: '（退避）前回のペルソナ', desc: '自動入力。ひとつ前の世代だけ残します' },
-  { key: 'SCHEMA_VERSION_APPLIED', label: '適用済みのシート構造バージョン', desc: '自動入力。触らないでください（アップデートの移行処理の基準です）' },
-  { key: 'TOOL_VERSION_APPLIED', label: '最後にマイグレーションしたツールバージョン', desc: '自動入力。触らないでください' },
   { key: 'MIGRATED_AT', label: '最終マイグレーション日時', desc: '自動入力' },
 ];
 
@@ -726,7 +744,7 @@ function syncSettingsRows_() {
   });
   var descCol = col['説明'] + 1;
   sheet.getRange(2, descCol, Math.max(1, sheet.getLastRow() - 1), 1).setWrap(true).setVerticalAlignment('top').setFontColor('#555555');
-  sheet.getRange(2, col['キー'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setFontColor('#999999').setVerticalAlignment('top');
+  hideKeyColumn_(sheet);
   sheet.getRange(2, col['項目名'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setWrap(true).setVerticalAlignment('top');
   sheet.getRange(2, col['区分'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setVerticalAlignment('top');
   return { addedRows: toAdd.length, addedHeaders: info.added, updatedDocs: updatedDocs, removedRows: removeRows.length, keptCustom: keptCustom };
@@ -749,6 +767,23 @@ function syncGeneratedRows_() {
   t.rows.forEach(function (r) {
     have[trimStr_(r['キー'])] = true;
   });
+  // 不要になった行・内部用に移した行を消す（内部用の値は、スクリプトプロパティが空なら引き継ぐ）
+  var drop = RETIRED_GENERATED_KEYS.concat(HIDDEN_GENERATED_KEYS);
+  var rowsToDrop = [];
+  t.rows.forEach(function (r) {
+    var k = trimStr_(r['キー']);
+    if (drop.indexOf(k) === -1) return;
+    if (HIDDEN_GENERATED_KEYS.indexOf(k) !== -1 && trimStr_(r['値']) && !getSecret_(HIDDEN_KV_PREFIX + k)) {
+      setSecret_(HIDDEN_KV_PREFIX + k, trimStr_(r['値']));
+    }
+    rowsToDrop.push(r._row);
+  });
+  rowsToDrop.sort(function (a, b) { return b - a; }).forEach(function (row) { info.sheet.deleteRow(row); });
+  if (rowsToDrop.length) {
+    t = readTable_(name);
+    have = {};
+    t.rows.forEach(function (r) { have[trimStr_(r['キー'])] = true; });
+  }
   var toAdd = [];
   GENERATED_KEYS.forEach(function (g) {
     if (!have[g.key]) toAdd.push({ '項目名': g.label, '値': '', '説明': g.desc, 'キー': g.key });
@@ -765,6 +800,7 @@ function syncGeneratedRows_() {
   });
   var n = Math.max(1, info.sheet.getLastRow() - 1);
   info.sheet.getRange(2, 1, n, info.sheet.getLastColumn()).setWrap(true).setVerticalAlignment('top');
+  hideKeyColumn_(info.sheet);
   return { addedRows: toAdd.length, addedHeaders: info.added };
 }
 

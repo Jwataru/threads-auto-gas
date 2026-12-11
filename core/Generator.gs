@@ -349,7 +349,6 @@ function saveGeneratedSettings_(data) {
   // ---- 生成設定（ペルソナ・メタ情報）
   var kv = readGeneratedKv_();
   if (data.persona) {
-    if (trimStr_(kv['PERSONA_SUMMARY'])) writeGeneratedKv_('PREV_PERSONA_SUMMARY', trimStr_(kv['PERSONA_SUMMARY']));
     writeGeneratedKv_('PERSONA_SUMMARY', data.persona.personaSummary);
   }
   writeGeneratedKv_('PROFILE_HASH', hashText_(data.profileText));
@@ -444,7 +443,7 @@ function loadGeneratedSettings_(need) {
     logWarn_('⚠ プロフィールが「設定を生成」の後に変更されています。反映するには、メニュー「初期セットアップ → ④ 設定生成」をやり直してください');
   }
   if (need === 'product') {
-    var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'books';
+    var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'ichiba';
     if (genSource !== getSetting_('PRODUCT_SOURCE')) {
       logWarn_('⚠ 検索テーマは ' + genSource + ' 向けに作られていますが、「商品の取得元」は ' + getSetting_('PRODUCT_SOURCE') + ' です。メニュー「初期セットアップ → ④ 設定生成」をやり直してください');
     }
@@ -718,7 +717,7 @@ function runAppend_(o) {
       questionThemes: allRows.filter(function (r) { return r.kind === 'question'; }).length,
       searchQueries: allRows.filter(function (r) { return r.kind === 'search'; }).length,
     };
-    var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'books';
+    var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'ichiba';
     var history = loadHistoryRecords_({ lastN: 1000 });
     var ev = evaluateAppend_({ mode: mode, lists: lists, totals: totals, history: history, productSourceMismatch: genSource !== getSetting_('PRODUCT_SOURCE') });
 

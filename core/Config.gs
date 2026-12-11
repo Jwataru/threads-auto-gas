@@ -118,7 +118,7 @@ var SETTING_DEFS = [
   { key: 'WEIGHT_EMPATHY', section: 'basic', label: '投稿比率：共感つぶやき', type: 'float', def: 3, min: 0, max: 1000, desc: '共感（リンクなし）の重み。比率は「3:2:1」のように重みの合計に対する割合。0にするとその種類は投稿しません' },
   { key: 'WEIGHT_QUESTION', section: 'basic', label: '投稿比率：問いかけ', type: 'float', def: 2, min: 0, max: 1000, desc: '問いかけ（リンクなし・返信を促す）の重み' },
   { key: 'WEIGHT_PRODUCT', section: 'basic', label: '投稿比率：商品あり', type: 'float', def: 1, min: 0, max: 1000, desc: '商品紹介（親投稿＋アフィリエイトリンクの子投稿）の重み' },
-  { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'books', options: ['books', 'ichiba'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品。APIのスコープが許可されている場合のみ）。変更したら「設定を生成」をやり直す' },
+  { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品。APIのスコープが許可されている場合のみ）。変更したら「設定を生成」をやり直す' },
   { key: 'ENFORCE_CASUAL_TONE', section: 'basic', label: '砕けた独り言口調にする', type: 'bool', def: true, desc: 'TRUE=友だちに話すような独り言口調 ／ FALSE=丁寧語などプロフィールの口調に従う' },
   { key: 'CLAIM_OWN_EXPERIENCE', section: 'basic', label: '体験談（使った・買ってよかった）を書かせる', type: 'bool', def: false, desc: '実際に使っている商品だけを紹介する運用のときだけ TRUE。FALSE の間は「気になってる」「候補にしてる」など検討ベースで書きます' },
   { key: 'AFFILIATE_DISCLOSURE', section: 'basic', label: 'アフィリエイト表記', type: 'string', def: '※アフィリエイトリンクを含みます', desc: '商品投稿の子投稿の末尾に付ける注記' },
@@ -128,7 +128,7 @@ var SETTING_DEFS = [
   { key: 'REFRESH_TOKEN_WEEKLY', section: 'basic', label: 'Threadsトークンを毎週自動更新する', type: 'bool', def: true, desc: '長期トークンは約60日で切れるため、毎週更新します（トリガーを設定し直すと反映）' },
 
   // ---------------- 詳細: AI ----------------
-  { key: 'CLAUDE_MODEL', section: 'advanced', label: 'Claudeのモデル', type: 'string', def: 'claude-haiku-4-5', desc: '軽量なHaiku系を推奨。例: claude-haiku-4-5' },
+  { key: 'CLAUDE_MODEL', section: 'advanced', label: 'Claudeのモデル', type: 'string', def: 'claude-haiku-5-5', desc: '軽量なHaiku系を推奨。例: claude-haiku-5-5（旧: claude-haiku-4-5）' },
   { key: 'AI_MAX_ATTEMPTS', section: 'advanced', label: '文面生成のやり直し回数', type: 'int', def: 3, min: 1, max: 6, desc: '文面の生成〜検証をやり直す最大回数' },
   { key: 'USE_FALLBACK_ON_AI_ERROR', section: 'advanced', label: 'AI失敗時に例文で代用して投稿する（商品あり）', type: 'bool', def: false, desc: 'FALSE=失敗したら投稿せず終了（安全）。TRUE=「例文」シートの商品例文を使って投稿' },
 

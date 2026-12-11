@@ -804,6 +804,27 @@ console.log('== loader');
     assert(/投稿の時間帯への合わせ: OFF/.test(JSON.parse(run('JSON.stringify(diagnoseLines_())')).join('\n')));
   });
 
+  t('初期値は haiku-5-5 / ichiba。「生成設定」から内部用の行が消え、旧シートの値はプロパティに引き継がれる', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    assert.strictEqual(run("getSetting_('CLAUDE_MODEL')"), 'claude-haiku-5-5');
+    assert.strictEqual(run("getSetting_('PRODUCT_SOURCE')"), 'ichiba');
+    const gkeys = () => env.sheetValues('生成設定').slice(1).map(r => r[3]).filter(Boolean);
+    ['PREV_PERSONA_SUMMARY', 'SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH', 'GENERATED_MODEL'].forEach(k => assert(!gkeys().includes(k), k + ' must not be on the sheet'));
+    // 旧版のシートを再現（3行が残っている）
+    const sh = env.sheets['生成設定'].api;
+    const r0 = env.sheetValues('生成設定').length;
+    sh.getRange(r0 + 1, 1, 4, 4).setValues([['x', 'abc', '', 'PROFILE_HASH'], ['x', '', '', 'PREV_PERSONA_SUMMARY'], ['x', '2', '', 'SCHEMA_VERSION_APPLIED'], ['x', '1.0.0', '', 'TOOL_VERSION_APPLIED']]);
+    run('syncGeneratedRows_()');
+    ['PREV_PERSONA_SUMMARY', 'SCHEMA_VERSION_APPLIED', 'TOOL_VERSION_APPLIED', 'PROFILE_HASH'].forEach(k => assert(!gkeys().includes(k), k + ' removed from legacy sheet'));
+    assert.strictEqual(run("readGeneratedKv_()['SCHEMA_VERSION_APPLIED']"), '2', 'legacy value carried over');
+    assert(gkeys().includes('GENERATED_AT'), '最終生成日時 stays visible');
+    assert.strictEqual(run("readGeneratedKv_()['PROFILE_HASH']"), 'abc', 'profile hash carried over');
+    run("writeGeneratedKv_('SCHEMA_VERSION_APPLIED', 3)");
+    assert.strictEqual(run('getAppliedSchemaVersion_()'), 3);
+    assert(!gkeys().includes('SCHEMA_VERSION_APPLIED'), 'writing does not re-add the row');
+  });
+
   t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');

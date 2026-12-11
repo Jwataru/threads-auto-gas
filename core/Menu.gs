@@ -585,7 +585,7 @@ function themeAdvice_() {
     searchQueries: allRows.filter(function (r) { return r.kind === 'search'; }).length,
   };
   var kv = readGeneratedKv_();
-  var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'books';
+  var genSource = trimStr_(kv['PRODUCT_SOURCE_AT_GENERATION']) || 'ichiba';
   var history = loadHistoryRecords_({ lastN: 1000 });
   var ev = evaluateAppend_({ mode: 'auto', lists: lists, totals: totals, history: history, productSourceMismatch: genSource !== getSetting_('PRODUCT_SOURCE') });
   var window = getSetting_('RECENT_THEME_WINDOW');

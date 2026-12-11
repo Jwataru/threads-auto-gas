@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.11.1",
+  "coreVersion": "1.12.2",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "359015ae49bb41d8fcd6ac64542a03fe011fc14dce0d709c3d74c2563dfb62ca",
+  "hash": "c885b3787627076d3f41652f6db99218d0459f18a308a288d0bb1f847bfe98c5",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 9885,
-      "sha256": "ed82d65b4975cb0eeeedec6b526e173b14bc05895de774453f6bf4732e4a0a9f"
+      "bytes": 11012,
+      "sha256": "77b6f4e19e9debf68ea5a8c32b10c01840a4efb48b8acbf5b0131bbb50f651e4"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 29258,
-      "sha256": "21579bc27d5666f147380a66bc9b7d2120162fe1a835e9f613ff76ce41af0203"
+      "bytes": 29286,
+      "sha256": "4406c346ddf26c904466b97d4b265ba707762c3de0fb49fa4b7b78d1002d5e03"
     },
     {
       "name": "Utils.gs",
@@ -32,8 +32,8 @@
     },
     {
       "name": "Sheets.gs",
-      "bytes": 52374,
-      "sha256": "c196256e58ba2bd0f5a4d4e5104d7ab3d90e360581f4427a2ba98083df848796"
+      "bytes": 53484,
+      "sha256": "7a10ae3883c90677ebc5a5a8be2c361811652db453742469638d20b87bc321c7"
     },
     {
       "name": "Prompts.gs",
@@ -57,8 +57,8 @@
     },
     {
       "name": "Generator.gs",
-      "bytes": 42068,
-      "sha256": "611fcc8bdf142f07919165c6ed0b635d010311e4945bdb3de7e7be1e45742972"
+      "bytes": 41953,
+      "sha256": "cd8f282e63d66d10df7d29ba31029e4e371d396cd5fd58d91468deb54734f192"
     },
     {
       "name": "Poster.gs",
@@ -72,8 +72,8 @@
     },
     {
       "name": "Menu.gs",
-      "bytes": 43341,
-      "sha256": "da815dc0585456c4cc645b07eec3a7756966e69c0ac0fd2eaa8130742fe74e25"
+      "bytes": 43342,
+      "sha256": "af2eadb91051aa6da64277cde52b4a96602b9c7f437c664723b1ac21f6366cdc"
     },
     {
       "name": "TimeSlot.gs",
