@@ -158,17 +158,25 @@ function setupSheets() {
 }
 
 // アップデート後の差分反映。不足しているシート・見出し・設定行だけを追加し、入力済みのデータは変更しない
-//   opts.backup: true なら、先にスプレッドシートのコピーを作る
+//   opts.backup: true=先にスプレッドシートのコピーを作る / false=作らない / 未指定=「設定」の BACKUP_ON_UPDATE に従う
 //   opts.fillEndings: true なら、履歴の「オチの型」が空欄の行に、本文から推定した型を書き込む（空欄のセルだけ。既存の値は上書きしない）
 function runMigration(opts) {
   opts = opts && typeof opts === 'object' && !opts.triggerUid ? opts : {};
-  var backup = opts.backup === true;
   var fill = opts.fillEndings === true;
   return runEntry_('マイグレーション', {}, function () {
+    // バックアップを作るか: 呼び出しで指定があればそれ、なければ「設定」の BACKUP_ON_UPDATE に従う
+    var backup = opts.backup === true;
+    if (opts.backup === undefined) {
+      try { backup = !!getSetting_('BACKUP_ON_UPDATE'); } catch (e) { backup = false; }
+    }
     var url = '';
     if (backup) {
-      url = backupSpreadsheet_();
-      logInfo_('バックアップを作成しました: ' + url);
+      try {
+        url = backupSpreadsheet_();
+        logInfo_('バックアップを作成しました: ' + url);
+      } catch (e) {
+        logWarn_('⚠ バックアップの作成に失敗しました（アップデートは続けます）: ' + e.message);
+      }
     }
     var report = migrateSheetsCore_({});
     try {

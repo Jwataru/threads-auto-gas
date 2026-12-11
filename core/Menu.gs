@@ -271,8 +271,8 @@ function loaderUpdateSteps_(info) {
 // ここでは、シートに不足している列・設定行を足す（入力済みのデータは変更しない）。
 function menuMigrate() {
   menuRun_('アップデート', function () {
-    var backup = confirm_('最新版にアップデート', 'ツールを最新版にして、シートに足りない列・設定行を追加します（入力済みのデータは変更しません）。\n\n念のため、先にスプレッドシートのバックアップ（コピー）を作成しますか？', true);
-    var r = runMigration({ backup: backup });
+    // バックアップを作るかどうかは「設定」の「アップデートの前に…コピーを作る」に従う（聞かない）
+    var r = runMigration({});
     var lines = ['ツールのバージョン: v' + TOOL_VERSION + ' / シート構造 v' + getAppliedSchemaVersion_()].concat(r.report);
     if (typeof loader_lastError_ === 'function' && loader_lastError_()) lines.push('', '⚠ 最新版の取得に失敗したため、保存済みのコードで更新しました: ' + loader_lastError_());
     var lu = checkLoaderUpdate_();
@@ -432,6 +432,13 @@ function arrangeSheets_() {
       ss.setActiveSheet(sh);
       ss.moveActiveSheet(pair[1]);
     });
+    // 「更新履歴」は「ログ」の直後
+    var logs = ss.getSheetByName(SHEET.logs);
+    var ch = ss.getSheetByName(SHEET.changes);
+    if (logs && ch && ch.getIndex() !== logs.getIndex() + 1) {
+      ss.setActiveSheet(ch);
+      ss.moveActiveSheet(ch.getIndex() < logs.getIndex() ? logs.getIndex() : logs.getIndex() + 1);
+    }
     if (active) ss.setActiveSheet(active);
   } catch (e) {
     try { Logger.log('シートの並べ替えに失敗: ' + e.message); } catch (e2) { /* ignore */ }

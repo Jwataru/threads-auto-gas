@@ -92,7 +92,7 @@ var SETTING_VISIBLE_KEYS = [
   'POST_ENABLED', 'POST_HOURS', 'DAILY_POST_LIMIT', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT',
   'PRODUCT_SOURCE', 'ENFORCE_CASUAL_TONE', 'CLAIM_OWN_EXPERIENCE', 'AFFILIATE_DISCLOSURE',
   'TIME_AWARE_POSTING', 'AUTO_APPEND_ENABLED', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT',
-  'ERROR_NOTIFY_EMAIL', 'REFRESH_TOKEN_WEEKLY', 'CLAUDE_MODEL',
+  'ERROR_NOTIFY_EMAIL', 'REFRESH_TOKEN_WEEKLY', 'BACKUP_ON_UPDATE', 'CLAUDE_MODEL',
 ];
 
 function isSettingVisible_(key) {
@@ -127,6 +127,7 @@ var SETTING_DEFS = [
   { key: 'AUTO_APPEND_ENABLED', section: 'basic', label: 'テーマを自動で追加する', type: 'bool', def: false, desc: 'TRUE にすると、「現在の状況」に「⚠ テーマ追加生成をおすすめします」が出る状態（直近で使っていないテーマが少ない）になったとき、自動投稿のあとにAIがテーマを自動で追加します（そのたびにClaude APIの料金がかかります）。FALSE（初期値）のときは、メニュー「テーマ・例文 → テーマ追加生成」で手動で追加します' },
   { key: 'ERROR_NOTIFY_EMAIL', section: 'basic', label: 'エラー通知メール宛先', type: 'string', def: '', desc: '自動投稿が失敗したときにメールを送る宛先（空欄=送らない。ログシートには必ず記録されます）' },
   { key: 'REFRESH_TOKEN_WEEKLY', section: 'basic', label: 'Threadsトークンを毎週自動更新する', type: 'bool', def: true, desc: '長期トークンは約60日で切れるため、毎週更新します（トリガーを設定し直すと反映）' },
+  { key: 'BACKUP_ON_UPDATE', section: 'basic', label: 'アップデートの前に、スプレッドシートのコピー（バックアップ）を作る', type: 'bool', def: true, desc: 'TRUE=最新版にアップデートするとき、先にこのスプレッドシートのコピーを自動で作ります（念のための保険。Googleドライブに同名のコピーが増えます）／ FALSE=コピーを作らずにアップデート' },
 
   // ---------------- 詳細: AI ----------------
   { key: 'CLAUDE_MODEL', section: 'advanced', label: 'Claudeのモデル', type: 'string', def: 'claude-haiku-5-5', desc: '軽量なHaiku系を推奨。例: claude-haiku-5-5（旧: claude-haiku-4-5）' },
