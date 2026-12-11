@@ -111,6 +111,7 @@ function getProviderDef_(source) {
           format: 'json',
         };
         Object.keys(settings.extraParams).forEach(function (k) { p[k] = settings.extraParams[k]; });
+        if (plan.or) p.orFlag = '1'; // いずれかの語を含む（OR）検索
         var g = this.genreIdOf(q);
         if (g) p.booksGenreId = g;
         return p;
@@ -151,6 +152,7 @@ function getProviderDef_(source) {
           formatVersion: '2',
         };
         Object.keys(settings.extraParams).forEach(function (k) { p[k] = settings.extraParams[k]; });
+        if (plan.or) p.orFlag = '1';
         var g = this.genreIdOf(q);
         if (g) p.genreId = g;
         return p;
@@ -178,6 +180,49 @@ function getProviderDef_(source) {
   return null;
 }
 
+// =====================================================================
+// 検索テーマの「お休み」: 検索しても投稿できる商品が出なかったテーマは、しばらく使わない（毎回同じ外れテーマを検索しないため）
+//   スクリプトプロパティ SEARCH_COOLDOWN に { テーマのキー: 解除する時刻(ms) } を保存する（シートには出さない）
+// =====================================================================
+var SEARCH_COOLDOWN_PROP = 'SEARCH_COOLDOWN';
+
+function cooldownKey_(q) { return String((q && q.label) || '') + '|' + String((q && q.keyword) || ''); }
+
+function loadSearchCooldown_() {
+  var map = {};
+  try { map = JSON.parse(PropertiesService.getScriptProperties().getProperty(SEARCH_COOLDOWN_PROP) || '{}') || {}; } catch (e) { map = {}; }
+  var now = Date.now();
+  Object.keys(map).forEach(function (k) { if (!(map[k] > now)) delete map[k]; });
+  return map;
+}
+
+function saveSearchCooldown_(map) {
+  try { PropertiesService.getScriptProperties().setProperty(SEARCH_COOLDOWN_PROP, JSON.stringify(map)); } catch (e) { logWarn_('検索テーマの休止の記録に失敗: ' + e.message); }
+}
+
+function markSearchCooldown_(q, reason) {
+  var days = getSetting_('SEARCH_COOLDOWN_DAYS');
+  if (!(days > 0) || !q) return;
+  var map = loadSearchCooldown_();
+  map[cooldownKey_(q)] = Date.now() + days * 86400000;
+  saveSearchCooldown_(map);
+  logInfo_('  このテーマ「' + q.label + '」は商品が出なかったため（' + reason + '）、' + days + '日間は検索に使いません');
+}
+
+function clearSearchCooldown_(q) {
+  var map = loadSearchCooldown_();
+  if (map[cooldownKey_(q)]) { delete map[cooldownKey_(q)]; saveSearchCooldown_(map); }
+}
+
+// 楽天APIは「1秒に1回程度」の制限があり、続けて呼ぶと HTTP 429 になる。前回の呼び出しから一定時間（1.3秒）あける
+var RAKUTEN_MIN_INTERVAL_MS = 1300;
+var _lastRakutenCallMs = 0;
+function throttleRakuten_() {
+  var wait = _lastRakutenCallMs + RAKUTEN_MIN_INTERVAL_MS - Date.now();
+  if (wait > 0) sleep_(wait);
+  _lastRakutenCallMs = Date.now();
+}
+
 // 商品プロバイダを取得する。戻り値: { id, label, settings, genreIdOf(query), search(query, {page, sort}) }
 function getProductProvider_(source) {
   var def = getProviderDef_(source);
@@ -192,6 +237,7 @@ function getProductProvider_(source) {
 
     // 検索を1回実行する。失敗しても throw せず { products: [], error } を返す
     search: function (query, plan) {
+      throttleRakuten_();
       var params = def.buildParams(query, plan, settings);
       var qs = Object.keys(params)
         .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); })
@@ -205,7 +251,7 @@ function getProductProvider_(source) {
           hint: '（' + def.label + 'APIのスコープ・アクセスキー・許可ドメイン（RAKUTEN_REFERER）の設定を確認してください）',
         });
       } catch (e) {
-        return { products: [], error: e.message };
+        return { products: [], error: e.message, failed: true }; // 通信・制限などのエラー（「0件」とは区別する）
       }
 
       // レスポンス形状の違い（{ Items: [{ Item: {...} }] } / formatVersion=2 の { Items: [{...}] } / 小文字キー）を吸収する
@@ -237,6 +283,10 @@ function chooseSearchPlan_(provider, searchQueries, excludeLabels, avoidKeys, ov
     if (!query) throw new Error('queryIndex が範囲外です（0〜' + (searchQueries.length - 1) + '）');
   } else {
     var notTried = searchQueries.filter(function (q) { return excludeLabels.indexOf(q.label) === -1; });
+    var cool = loadSearchCooldown_();
+    var awake = notTried.filter(function (q) { return !cool[cooldownKey_(q)]; });
+    if (awake.length) notTried = awake; // 休止中のテーマを除く（全部が休止中のときだけ、休止中でも使う）
+    else if (notTried.length) logWarn_('すべての検索テーマが休止中のため、休止中のテーマも使います');
     var fresh = notTried.filter(function (q) { return !searchQueryIsIn_(q, avoidKeys); }); // 直近で使っていない検索テーマを優先
     query = pickRandom_(fresh.length ? fresh : notTried.length ? notTried : searchQueries);
   }
@@ -260,6 +310,7 @@ function searchWithFallback_(provider, plan) {
     return true;
   });
 
+  var hadError = false;
   var query = plan.query;
   var genreId = provider.genreIdOf(query);
   var withoutGenre = {};
@@ -271,27 +322,51 @@ function searchWithFallback_(provider, plan) {
   for (var s = 0; s < stages.length; s++) {
     var stage = stages[s];
     if (genreId && !stage.genre) logWarn_('  → ジャンルID ' + genreId + ' では商品が見つからなかったため、ジャンルIDなしで再検索します');
-    for (var c = 0; c < chain.length; c++) {
-      var cond = chain[c];
-      logInfo_('検索条件: source=' + provider.id + ' query="' + query.label + '" keyword="' + query.keyword + '" genreId=' + (stage.genre || '-') + ' page=' + cond.page + ' sort=' + cond.sort);
-      var r = provider.search(stage.q, cond);
+    // 条件の並び: まず元のキーワードで page/sort を変えながら。それでも0件なら、キーワードを短くして（単語を減らして）1回ずつ
+    var attempts = chain.map(function (cond) { return { cond: cond, kw: stage.q.keyword, relaxed: false }; });
+    relaxedKeywords_(stage.q.keyword).forEach(function (kw) { attempts.push({ cond: { page: 1, sort: chain[chain.length - 1].sort }, kw: kw, relaxed: true }); });
+    // 最後の手段: すべての語を「いずれかを含む」（OR）で探す。範囲が広がるので、ターゲットに合うかどうかは後段のAIの選出で絞る
+    if (String(stage.q.keyword || '').split(/[\s　]+/).filter(Boolean).length >= 2) {
+      attempts.push({ cond: { page: 1, sort: chain[chain.length - 1].sort, or: true }, kw: stage.q.keyword, relaxed: true, or: true });
+    }
+    for (var c = 0; c < attempts.length; c++) {
+      var cond = attempts[c].cond;
+      var q2 = stage.q;
+      if (attempts[c].relaxed) {
+        q2 = {};
+        Object.keys(stage.q).forEach(function (k) { q2[k] = stage.q[k]; });
+        q2.keyword = attempts[c].kw;
+        logInfo_(attempts[c].or ? '  → 語のどれかを含む（OR）検索で探します' : '  → キーワードを短くして探します: "' + attempts[c].kw + '"');
+      }
+      logInfo_('検索条件: source=' + provider.id + ' query="' + query.label + '" keyword="' + q2.keyword + '" genreId=' + (stage.genre || '-') + ' page=' + cond.page + ' sort=' + cond.sort);
+      var r = provider.search(q2, cond);
       if (r.products.length > 0) {
         return {
           products: r.products,
           search: {
             source: provider.id,
             query: query.label,
-            keyword: query.keyword,
+            keyword: q2.keyword,
             genreId: stage.genre || null,
             page: cond.page,
             sort: cond.sort,
+            or: !!cond.or,
           },
         };
       }
+      if (r.failed) hadError = true;
       logWarn_('  → 空振り: ' + r.error);
     }
   }
-  return { products: [], search: null };
+  return { products: [], search: null, hadError: hadError };
+}
+
+// キーワードを短くした候補（単語が3つ以上なら先頭2つ→先頭1つ、2つなら先頭1つ）。楽天の検索は単語が多いほど（AND検索のため）0件になりやすい
+function relaxedKeywords_(keyword) {
+  var words = String(keyword || '').split(/[\s　]+/).filter(Boolean);
+  var out = [];
+  for (var n = words.length - 1; n >= 1 && out.length < 2; n--) out.push(words.slice(0, n).join(' '));
+  return out;
 }
 
 // 取得した商品を「未投稿」と「投稿済み（古い順）」に分ける
@@ -371,6 +446,11 @@ function pickProduct_(provider, history, searchQueries, gate, avoidKeys, overrid
   var maxTries = getSetting_('MAX_SEARCH_TRIES');
 
   for (var i = 1; i <= maxTries; i++) {
+    // 検索テーマを次々に切り替えて探す。ただし、投稿の時間（約5分半）を使い切らないよう、残りが少なくなったら止める
+    if (i > 1 && timeLeftMs_() < 110000) {
+      logWarn_('実行時間の残りが少ないため、商品探しをここで止めます（' + (i - 1) + '回目まで）');
+      break;
+    }
     var plan = chooseSearchPlan_(provider, searchQueries, triedLabels, avoidKeys, overrides);
     var planId = plan.query.label + '|' + plan.page + '|' + plan.sort;
     if (seenPlans[planId]) break; // 固定指定で、同じ条件を繰り返すだけの場合
@@ -378,17 +458,22 @@ function pickProduct_(provider, history, searchQueries, gate, avoidKeys, overrid
     triedLabels.push(plan.query.label);
 
     var found = searchWithFallback_(provider, plan);
-    if (found.products.length === 0) continue;
+    if (found.products.length === 0) {
+      if (!found.hadError && !overrides) markSearchCooldown_(plan.query, '該当0件');
+      continue;
+    }
     logInfo_(provider.label + 'から ' + found.products.length + ' 件取得');
 
     var ranked = rankCandidates_(found.products, history);
     if (ranked.fresh.length === 0) {
       logInfo_('  この検索結果はすべて投稿済みでした');
+      if (!overrides) markSearchCooldown_(plan.query, '全件投稿済み');
       if (!repostPool) repostPool = { posted: ranked.posted, search: found.search };
       continue;
     }
     var picked = pickRelevant_(ranked.fresh, gate);
-    if (picked) return { product: picked.product, isFallback: false, search: found.search, relevanceReason: picked.reason };
+    if (picked) { if (!overrides) clearSearchCooldown_(plan.query); return { product: picked.product, isFallback: false, search: found.search, relevanceReason: picked.reason }; }
+    if (!overrides) markSearchCooldown_(plan.query, 'ターゲットに合う商品なし');
     logInfo_('  この検索結果に、ターゲットに合う未投稿の商品はありませんでした。別の検索条件で探し直します');
   }
 

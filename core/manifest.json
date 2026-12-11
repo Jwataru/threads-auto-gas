@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.13.1",
+  "coreVersion": "1.15.0",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "55f6695bef1407980d0db4cee6742f800d8997e5129222732936a994f0639e18",
+  "hash": "ad0485c781503a1b748c1192fa6680d0147fde68796093703ceb37e38f4d3a30",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 12155,
-      "sha256": "795af7510ebb6aca02f34c3f0517426b695d2cda9ca803c9b123718664a6a19b"
+      "bytes": 14021,
+      "sha256": "5ccd73f573ed51a77baa33015456b0098b7e29da982b8abb484b5306825334a0"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 29313,
-      "sha256": "313fdf3e0fa899186ad3e5b4c7bec6fdd659da96592dc0858400e8c158f54f5d"
+      "bytes": 29690,
+      "sha256": "0235856597ee3bd3b8aed779b56a116ec53c1136a16f830c0be907215fee1701"
     },
     {
       "name": "Utils.gs",
@@ -37,13 +37,13 @@
     },
     {
       "name": "Prompts.gs",
-      "bytes": 61616,
-      "sha256": "d8c3331353f36344f920964ff9228efa64cbfb89603e7b43cef66fd883902afd"
+      "bytes": 62240,
+      "sha256": "0386a768f6fb541088012b91b05f7f50245517d29ae4ddac55a0450b3ed7d311"
     },
     {
       "name": "Products.gs",
-      "bytes": 19157,
-      "sha256": "4e85e6c868d3144cf7e5b3f39a967f2014619dcd0bb914c4e3feee6e867a1278"
+      "bytes": 24398,
+      "sha256": "72a1d813010326dec23982f0df8a264640bad2f01c45d951ab46fb64cbfb28ea"
     },
     {
       "name": "History.gs",

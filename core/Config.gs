@@ -149,7 +149,8 @@ var SETTING_DEFS = [
   { key: 'QUESTION_FALLBACK_EMOJIS', section: 'advanced', label: '問いかけ例文に補う絵文字', type: 'list', def: '☺️,🙏,🥹', desc: '例文に絵文字が入らなかったときに文末へ補うもの。ジャンルに合わせて変更（例: 💪,🔥,🙏）' },
 
   // ---------------- 詳細: 商品検索 ----------------
-  { key: 'MAX_SEARCH_TRIES', section: 'advanced', label: '商品が見つからないときの検索やり直し回数', type: 'int', def: 3, min: 1, max: 6, desc: '全件投稿済み・合う商品なしのとき、別条件で探し直す最大回数' },
+  { key: 'MAX_SEARCH_TRIES', section: 'advanced', label: '商品が見つからないときの検索やり直し回数', type: 'int', def: 8, min: 1, max: 12, desc: '全件投稿済み・合う商品なしのとき、別条件で探し直す最大回数' },
+  { key: 'SEARCH_COOLDOWN_DAYS', section: 'advanced', label: '商品が出なかった検索テーマを休ませる日数', type: 'int', def: 7, min: 0, max: 60, desc: '検索しても投稿できる商品が出なかった（0件・全件投稿済み・ターゲットに合わない）テーマを、この日数のあいだ検索に使いません。0=休ませない' },
   { key: 'BOOKS_SORTS', section: 'advanced', label: '楽天ブックス：sort候補', type: 'list', def: 'sales,-releaseDate,reviewCount', desc: '実行ごとにランダムで1つ使います（sales=売れ筋 / -releaseDate=新着 / reviewCount=レビュー数）' },
   { key: 'BOOKS_HITS', section: 'advanced', label: '楽天ブックス：1回の取得件数', type: 'int', def: 15, min: 1, max: 30, desc: '最大30' },
   { key: 'BOOKS_MAX_PAGE', section: 'advanced', label: '楽天ブックス：ページ範囲', type: 'int', def: 3, min: 1, max: 20, desc: 'page は 1〜この値からランダム' },

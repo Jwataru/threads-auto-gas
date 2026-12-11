@@ -79,6 +79,12 @@ function setSetting(key, value) {
   if (i < 0) { i = vals.length; sh.getRange(i + 1, 1, 1, 5).setValues([['詳細', key, '', '', key]]); } // シートに出さない項目は、行を足して値を入れる（旧版で変更済みの状態）
   sh.getRange(i + 1, 3).setValue(value); run('resetSettingsCache_()');
 }
+function setSettingIn(env, run, key, value) {
+  const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 5).getValues();
+  let i = vals.findIndex(r => r[4] === key);
+  if (i < 0) { i = vals.length; sh.getRange(i + 1, 1, 1, 5).setValues([['詳細', key, '', '', key]]); }
+  sh.getRange(i + 1, 3).setValue(value); run('resetSettingsCache_()');
+}
 let CUR;
 const t = (name, fn) => { try { fn(); pass++; console.log('  ok  ' + name); } catch (e) { console.log('FAIL  ' + name + '\n' + (e.stack || e).toString().split('\n').slice(0, 6).join('\n')); process.exitCode = 1; } };
 
@@ -847,6 +853,58 @@ console.log('== loader');
     const n = rows().length;
     run('runMigration({})');
     assert.strictEqual(rows().length, n, 'same version again adds nothing');
+  });
+
+  t('商品が見つからない: 楽天の間隔あけ／キーワードを短くして再検索／検索テーマを切り替えて探し続ける（共感・問いかけには切り替えない）', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()'); run('refreshSettings({confirm:false})');
+    assert.deepStrictEqual(JSON.parse(run("JSON.stringify(relaxedKeywords_('ワンオペ育児 工夫 時短'))")), ['ワンオペ育児 工夫', 'ワンオペ育児']);
+    assert.deepStrictEqual(JSON.parse(run("JSON.stringify(relaxedKeywords_('絵本'))")), []);
+    const kwOf = (url) => decodeURIComponent((/keyword=([^&]*)/.exec(url) || [])[1] || '');
+    // 単語が2つ以上だと0件、1語なら商品が返る楽天
+    env.handlers.unshift((url) => (url.includes('rakuten.co.jp') && !url.includes('hb.afl') ? (/\s/.test(kwOf(url)) ? { body: { Items: [] } } : null) : null));
+    const slept0 = env.slept;
+    const r = run('previewPostOnce()');
+    assert.strictEqual(r.status, 'プレビュー', 'found by shortening the keyword');
+    assert(env.slept > slept0, 'rakuten calls are spaced');
+    // 楽天がずっと0件 → 共感・問いかけには切り替えず、検索テーマを切り替えながら探し、見つからなければエラー
+    env.handlers.unshift((url) => (url.includes('rakuten.co.jp') && !url.includes('hb.afl') ? { body: { Items: [] } } : null));
+    const rk = () => env.fetchLog.filter(f => f.url.includes('rakuten.co.jp')).length;
+    const n0 = rk(); const pubs0 = env.fetchLog.filter(f => f.url.includes('threads_publish')).length;
+    assert.throws(() => run('runScheduledPost("product")'), /投稿できる商品が見つかりませんでした/);
+    assert(/商品あり投稿/.test(JSON.stringify(env.sheetValues('ログ'))) && !/切り替えます/.test(JSON.stringify(env.sheetValues('ログ'))));
+    assert.strictEqual(env.fetchLog.filter(f => f.url.includes('threads_publish')).length, pubs0, 'nothing published');
+    const labels = new Set(env.sheetValues('ログ').map(r => /query="([^"]+)"/.exec(String(r[3]))).filter(Boolean).map(m => m[1]));
+    assert(labels.size >= 5, 'switches through many search themes: ' + labels.size);
+    assert.strictEqual(Number(run("getSetting_('MAX_SEARCH_TRIES')")), 8);
+  });
+
+  t('検索テーマのお休み: 商品が出なかったテーマは使わない／通信エラーは休ませない／最後にOR検索も試す', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()'); run('refreshSettings({confirm:false})');
+    const rkUrls = () => env.fetchLog.filter(f => f.url.includes('rakuten.co.jp')).map(f => f.url);
+    const empty = (url) => (url.includes('rakuten.co.jp') && !url.includes('hb.afl') ? { body: { Items: [] } } : null);
+    env.handlers.unshift(empty);
+    assert.throws(() => run('runScheduledPost("product")'), /投稿できる商品が見つかりませんでした/);
+    assert(rkUrls().some(u => /orFlag=1/.test(u)), 'OR search is tried last');
+    const cool = JSON.parse(env.props.SEARCH_COOLDOWN || '{}');
+    const n1 = Object.keys(cool).length;
+    assert(n1 >= 6, 'themes that returned nothing are resting: ' + n1);
+    // 2回目は、休止中のテーマを避けて別のテーマを探す
+    const labelsOf = (urls) => new Set(urls.map(u => decodeURIComponent((/keyword=([^&]*)/.exec(u) || [])[1] || '').split(' ')[0]));
+    env.fetchLog.length = 0;
+    assert.throws(() => run('runScheduledPost("product")'), /投稿できる商品が見つかりませんでした/);
+    const cool2 = JSON.parse(env.props.SEARCH_COOLDOWN || '{}');
+    assert(Object.keys(cool2).length > n1, 'more themes rest after the second run (different themes were tried)');
+    // 通信エラー（429など）のときは、テーマを休ませない
+    env.props.SEARCH_COOLDOWN = '{}';
+    env.handlers.unshift((url) => (url.includes('rakuten.co.jp') && !url.includes('hb.afl') ? { status: 429, body: 'too many' } : null));
+    assert.throws(() => run('runScheduledPost("product")'));
+    assert.strictEqual(Object.keys(JSON.parse(env.props.SEARCH_COOLDOWN || '{}')).length, 0, 'API errors do not rest themes');
+    // 日数を0にすると休ませない
+    env.handlers.shift(); setSettingIn(env, run, 'SEARCH_COOLDOWN_DAYS', 0);
+    assert.throws(() => run('runScheduledPost("product")'));
+    assert.strictEqual(Object.keys(JSON.parse(env.props.SEARCH_COOLDOWN || '{}')).length, 0, 'days=0 turns it off');
   });
 
   t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {
