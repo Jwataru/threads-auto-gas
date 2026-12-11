@@ -383,6 +383,7 @@ function diagnoseLines_() {
     lines.push('  ※「自動投稿開始」を押したのと同じGoogleアカウント・同じスプレッドシート（拡張機能→Apps Script）で診断していますか？ トリガーはアカウントごと・スクリプトごとに別管理です。');
   }
   if (sheetsOk) {
+    lines.push('・Claudeのモデル: ' + getSetting_('CLAUDE_MODEL') + '（「設定」シートで変更すると、次の投稿から反映されます）');
     lines.push('・自動投稿: ' + (getSetting_('POST_ENABLED') ? 'オン' : 'オフ') + ' / 今日の実施 ' + countAutoPostsToday_() + '回（上限 ' + getSetting_('DAILY_POST_LIMIT') + '回）');
     lines.push('・投稿の時間帯への合わせ: ' + (timeAwareEnabled_() ? 'ON（いまは「' + currentTimeSlot_() + '」。朝の寝かしつけ・夜の朝支度のような、合わない内容を避けます）' : 'OFF（「設定」シートの「投稿の時間帯に合わせる」で切り替え）'));
     lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE') + (productAvailable_() ? '' : '（楽天APIが未設定のため、商品あり投稿は抽選から外れています）'));

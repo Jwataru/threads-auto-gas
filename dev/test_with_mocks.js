@@ -160,7 +160,7 @@ for (const order of ['normal', 'reverse']) {
       assert.strictEqual(run('isSchemaCurrent_()'), true);
     });
     t('appendThemes (manual, dry-run safe)', () => { const r = run('appendThemes()'); assert(r && typeof r.appended === 'boolean', JSON.stringify(r)); });
-    t('updateThemeUsage / diagnose / guide sheet', () => { run('updateThemeUsage()'); const l = run('diagnoseLines_()'); assert(l.length > 5); run('refreshGuideSheet_()'); assert(env.sheets['はじめに'].api.getLastRow() > 10); });
+    t('updateThemeUsage / diagnose / guide sheet', () => { run('updateThemeUsage()'); const l = run('diagnoseLines_()'); assert(l.length > 5); assert(l.some(x => /Claudeのモデル: claude-haiku-5-5/.test(x)), 'model shown in status'); run('refreshGuideSheet_()'); assert(env.sheets['はじめに'].api.getLastRow() > 10); });
     t('checkConnections_ all OK', () => { const l = run('checkConnections_()'); assert(l.every(x => x.startsWith('✔')), l.join('\n')); });
     t('secrets never appear in logs', () => { const logs = JSON.stringify(env.sheetValues('ログ')); assert(!/secret-ANTHROPIC|secret-ACCESS/.test(logs)); });
     t('Threads publish is never retried', () => {
@@ -840,7 +840,8 @@ console.log('== loader');
     run("writeGeneratedKv_('TOOL_VERSION_APPLIED', '1.11.1')");
     run('runMigration({})');
     const vs = rows().map(r => r[1]);
-    assert.deepStrictEqual(vs.slice(0, 5), ['v1.13.0', 'v1.12.3', 'v1.12.2', 'v1.12.1', 'v1.12.0'].filter(v => vs.includes(v)).slice(0, 5), 'newest first');
+    const num = v => v.slice(1).split('.').map(Number); const cmp = (x, y) => { for (let i = 0; i < 3; i++) if (num(x)[i] !== num(y)[i]) return num(y)[i] - num(x)[i]; return 0; };
+    const migrated = vs.slice(0, vs.length - 1); assert.deepStrictEqual(migrated, migrated.slice().sort(cmp), 'newest first');
     assert(vs.includes('v1.12.0') && !vs.includes('v1.11.1'), 'only newer versions: ' + vs.join(','));
     assert(rows().every(r => r[0] && !/変更[:：]/.test(r[2])), 'date set, developer file list removed');
     const n = rows().length;
