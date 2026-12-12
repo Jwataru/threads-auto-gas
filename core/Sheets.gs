@@ -15,7 +15,7 @@
 // =====================================================================
 var THEME_KIND_LABELS = { empathy: '共感', question: '問いかけ', search: '商品検索' };
 var EXAMPLE_KIND_LABELS = { product: '商品', empathy: '共感', question: '問いかけ' };
-var HISTORY_KIND_LABELS = { empathy: '共感', question: '問いかけ', product: '商品', insight: 'インサイト祭り' };
+var HISTORY_KIND_LABELS = { empathy: '共感', question: '問いかけ', product: '商品' };
 
 function labelToKey_(map, label) {
   var s = String(label === null || label === undefined ? '' : label).trim();
@@ -46,12 +46,6 @@ function getSheetSchemas_() {
     headers: ['種別', 'シーン', 'パターン', 'スタンス', '本文（親投稿・つぶやき）', '子投稿（商品のみ）', '追加元'],
     widths: [80, 220, 70, 90, 520, 360, 90],
     textCols: ['シーン', '本文（親投稿・つぶやき）', '子投稿（商品のみ）'],
-  };
-  schemas[S.insight] = {
-    headers: ['有効', '投稿文', '使用回数', '最終使用', '追加元'],
-    widths: [50, 640, 80, 150, 80],
-    textCols: ['投稿文'],
-    dateCols: ['最終使用'],
   };
   schemas[S.history] = {
     headers: ['投稿日時', '種別', 'テーマ／検索', '本文（親投稿）', '子投稿', '商品名', '商品キー', '補助キー', 'アフィリエイトURL', '価格', '取得元', '親投稿ID', '子投稿ID', 'ステータス', '実行元', 'シーン', 'パターン', 'スタンス', '検索条件', '選出理由', '文面生成元', 'モデル', '備考', 'オチの型', 'オチ型の由来', 'ツールver'],
@@ -698,6 +692,8 @@ function syncSettingsRows_() {
   var updatedDocs = 0;
   var removeRows = [];
   var keptCustom = [];
+  // 取り下げた項目（v1.17.0 で追加した「インサイト祭り」関連）が残っていれば消す
+  ['WEIGHT_INSIGHT', 'INSIGHT_TOPIC_TAG'].forEach(function (k) { if (existing[k]) removeRows.push(existing[k]._row); });
   SETTING_DEFS.forEach(function (def) {
     var row = existing[def.key];
     if (!isSettingVisible_(def.key)) {
@@ -858,7 +854,7 @@ function syncExampleSheet_() {
   var col = headerIndex_(info.headers);
   var rows = Math.max(info.sheet.getMaxRows() - 1, 1);
   info.sheet.getRange(2, col['種別'] + 1, rows, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(['商品', '共感', '問いかけ', 'インサイト祭り'], true).setAllowInvalid(true).build()
+    SpreadsheetApp.newDataValidation().requireValueInList(['商品', '共感', '問いかけ'], true).setAllowInvalid(true).build()
   );
   info.sheet.getRange(2, col['パターン'] + 1, rows, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(PATTERN_LETTERS, true).setAllowInvalid(true).build()
@@ -995,8 +991,6 @@ function migrateSheetsCore_(opts) {
   var droppedEnabled = dropExampleEnabledColumn_();
   if (droppedEnabled >= 0) report.push('「' + SHEET.examples + '」: 「有効」列を廃止しました（全部有効として扱います）' + (droppedEnabled ? '。これまで無効だった例文が' + droppedEnabled + '件あり、有効になりました。不要なら行ごと削除してください' : ''));
   var ex = syncExampleSheet_();
-  var ins = syncInsightSheet_();
-  if (ins.seeded) report.push('「' + SHEET.insight + '」: 初期の文面 ' + ins.seeded + '件を入れました（「投稿比率：インサイト祭り」を1以上にすると投稿されます）');
   var hi = syncHistorySheet_();
   var lg = syncOneSheet_(SHEET.logs, getSheetSchemas_()[SHEET.logs]);
   report.push(

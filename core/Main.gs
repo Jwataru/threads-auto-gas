@@ -70,7 +70,6 @@ function chooseMode_() {
     { mode: 'empathy', weight: getSetting_('WEIGHT_EMPATHY') },
     { mode: 'question', weight: getSetting_('WEIGHT_QUESTION') },
     { mode: 'product', weight: productAvailable_() ? getSetting_('WEIGHT_PRODUCT') : 0 },
-    { mode: 'insight', weight: getSetting_('WEIGHT_INSIGHT') > 0 && insightAvailable_() ? getSetting_('WEIGHT_INSIGHT') : 0 },
   ];
   if (!productAvailable_() && getSetting_('WEIGHT_PRODUCT') > 0) logInfo_('楽天APIが未設定のため、今回は商品あり投稿を抽選から外します（共感・問いかけのみ）');
   var total = table.reduce(function (s, t) { return s + t.weight; }, 0);
@@ -83,13 +82,12 @@ function chooseMode_() {
   return table.filter(function (t) { return t.weight > 0; })[0].mode;
 }
 
-var MODE_LABELS = { empathy: '共感つぶやき', question: '問いかけ投稿', product: '商品あり投稿', insight: 'インサイト祭り投稿' };
+var MODE_LABELS = { empathy: '共感つぶやき', question: '問いかけ投稿', product: '商品あり投稿' };
 
 function runMode_(mode, opts) {
   if (mode === 'empathy') return postEmpathy_(opts);
   if (mode === 'question') return postQuestion_(opts);
   if (mode === 'product') return postProduct_(opts);
-  if (mode === 'insight') return postInsight_(opts);
   throw new Error('未知の投稿タイプです: ' + mode);
 }
 

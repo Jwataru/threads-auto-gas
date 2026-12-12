@@ -1,24 +1,24 @@
 {
   "format": 1,
-  "coreVersion": "1.17.0",
+  "coreVersion": "1.17.1",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "4b6aaeb6a7064babae7b18797b181e637d3313fd1a3c9b1aa367eb49a6529365",
+  "hash": "f5393af82ed975ee1ef49913abe05be30d98f8206d5a7edc21f70071a7f8df24",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 15267,
-      "sha256": "590e79303ea35d2e04e825a473df97b3a3c8ae75a0c12b974b5709f3518fa056"
+      "bytes": 14683,
+      "sha256": "b168e7d0c55466a3ace3a2f37e86aafd59647b32a7fec368ac193a9c10f9bffc"
     },
     {
       "name": "Entry.gs",
-      "bytes": 2478,
-      "sha256": "a278bc8aebc80188f4badab57b27536be46926792c3c2a52ba9983d857ea09dd"
+      "bytes": 2365,
+      "sha256": "1ecb66c9416629ccc88443c62427f9b8ddcbd489118a67886b8caee9c78b4fe0"
     },
     {
       "name": "Config.gs",
-      "bytes": 30902,
-      "sha256": "0d51c559a96bad0c1092ad302f83937192cbc956cab938e51c83a63b23dde14a"
+      "bytes": 30162,
+      "sha256": "740b16bdcf59837a70319f2d2853814dd723945ffd694bb06328ae16fb097265"
     },
     {
       "name": "Utils.gs",
@@ -32,8 +32,8 @@
     },
     {
       "name": "Sheets.gs",
-      "bytes": 56884,
-      "sha256": "859c354587508293cb529ffbf32ce86a678a0e071070223502550eb9434f15c3"
+      "bytes": 56612,
+      "sha256": "1134c7ee581e244dec33c313b540c54dcac7e27ed0db7c19923363e2aa38085d"
     },
     {
       "name": "Prompts.gs",
@@ -62,23 +62,18 @@
     },
     {
       "name": "Poster.gs",
-      "bytes": 29035,
-      "sha256": "e1865a64fdaf4b7062e9d19922ce6ba147f6b7c817e9da03afa26afddc464002"
+      "bytes": 28947,
+      "sha256": "d70d88009a236e32ab4ae3c98d76fd7e79a75ac54a247e9caa0b8297c84d689e"
     },
     {
       "name": "Main.gs",
-      "bytes": 18539,
-      "sha256": "78e86072fd295bd7ddd33e31bd32dc47b37bdc72b44ebc8f12d7ce69d15eada3"
+      "bytes": 18319,
+      "sha256": "96265e967060eb0280029572db1b9cdeb8cf0f3c44a4c73e7e7764ebd9a62a9d"
     },
     {
       "name": "Menu.gs",
-      "bytes": 44926,
-      "sha256": "ae9cb1f152d1d0689ea8246a85739e70bfb529c21bcf4d586fca4eebcbf314f3"
-    },
-    {
-      "name": "Insight.gs",
-      "bytes": 9341,
-      "sha256": "99b3fad1c4223a80efb106ed9fd49b61a1f76307618f70f8796a2bbc098e3bc8"
+      "bytes": 43803,
+      "sha256": "d67011d55c47f349cb1a66f70d3526c75f39bcd7d5293002fa13122f25173035"
     },
     {
       "name": "TimeSlot.gs",

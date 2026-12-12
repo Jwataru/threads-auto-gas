@@ -23,7 +23,6 @@ var SHEET = {
   generated: '生成設定',
   themes: 'テーマ管理',
   examples: '例文',
-  insight: 'インサイト祭り',
   history: '投稿履歴',
   logs: 'ログ',
   profileSamples: 'プロフィール例',
@@ -90,7 +89,7 @@ var INTERNAL = {
 //   （過去に値を変えた行は、動作が変わらないようシートに残す）
 var SETTING_VISIBLE_KEYS = [
   'PROFILE_TEXT', 'PROFILE_SUPPLEMENT',
-  'POST_ENABLED', 'POST_HOURS', 'DAILY_POST_LIMIT', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT', 'WEIGHT_INSIGHT',
+  'POST_ENABLED', 'POST_HOURS', 'DAILY_POST_LIMIT', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT',
   'PRODUCT_SOURCE', 'ENFORCE_CASUAL_TONE', 'CLAIM_OWN_EXPERIENCE', 'AFFILIATE_DISCLOSURE',
   'TIME_AWARE_POSTING', 'AUTO_APPEND_ENABLED', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT',
   'ERROR_NOTIFY_EMAIL', 'REFRESH_TOKEN_WEEKLY', 'BACKUP_ON_UPDATE', 'CLAUDE_MODEL',
@@ -120,8 +119,6 @@ var SETTING_DEFS = [
   { key: 'WEIGHT_EMPATHY', section: 'basic', label: '投稿比率：共感つぶやき', type: 'float', def: 3, min: 0, max: 1000, desc: '共感（リンクなし）の重み。比率は「3:2:1」のように重みの合計に対する割合。0にするとその種類は投稿しません' },
   { key: 'WEIGHT_QUESTION', section: 'basic', label: '投稿比率：問いかけ', type: 'float', def: 2, min: 0, max: 1000, desc: '問いかけ（リンクなし・返信を促す）の重み' },
   { key: 'WEIGHT_PRODUCT', section: 'basic', label: '投稿比率：商品あり', type: 'float', def: 1, min: 0, max: 1000, desc: '商品紹介（親投稿＋アフィリエイトリンクの子投稿）の重み' },
-  { key: 'WEIGHT_INSIGHT', section: 'basic', label: '投稿比率：インサイト祭り', type: 'float', def: 0, min: 0, max: 1000, desc: '「インサイト祭り」投稿（トピックタグ付き・「フォロバ100%」入り）の比率。0=投稿しない（初期値）。文面は「インサイト祭り」シートで編集。AIは使わないので費用はかかりません' },
-  { key: 'INSIGHT_TOPIC_TAG', section: 'advanced', label: 'インサイト祭り：トピックタグ', type: 'string', def: 'インサイト祭り', desc: 'インサイト祭り投稿に付けるThreadsのトピックタグ（1〜50文字。ピリオドとアンパサンドは不可）' },
   { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品。APIのスコープが許可されている場合のみ）。変更したら「設定を生成」をやり直す' },
   { key: 'ENFORCE_CASUAL_TONE', section: 'basic', label: '砕けた独り言口調にする', type: 'bool', def: true, desc: 'TRUE=友だちに話すような独り言口調 ／ FALSE=丁寧語などプロフィールの口調に従う' },
   { key: 'CLAIM_OWN_EXPERIENCE', section: 'basic', label: '体験談（使った・買ってよかった）を書かせる', type: 'bool', def: false, desc: '実際に使っている商品だけを紹介する運用のときだけ TRUE。FALSE の間は「気になってる」「候補にしてる」など検討ベースで書きます' },
