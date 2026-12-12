@@ -162,9 +162,10 @@ function waitContainerReady_(containerId) {
 }
 
 // テキスト投稿を1本公開する。replyToId を渡すとその投稿への返信（子投稿）になる。戻り値: 投稿ID
-function publishThreadsText_(userId, text, replyToId) {
+function publishThreadsText_(userId, text, replyToId, topicTag) {
   var params = { media_type: 'TEXT', text: text };
   if (replyToId) params.reply_to_id = replyToId;
+  if (topicTag) params.topic_tag = topicTag; // Threads のトピックタグ
   var container = threadsPost_('Threads コンテナ作成', '/' + userId + '/threads', params);
   logInfo_('コンテナID: ' + container.id);
   sleep_(INTERNAL.TEXT_WAIT_MS);

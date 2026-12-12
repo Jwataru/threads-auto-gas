@@ -366,12 +366,13 @@ console.log('== loader');
     assert(handlers.length >= 15);
     const loaderOwned = ['loaderForceRefresh', 'loaderClearCache', 'loaderShowStatus'];
     handlers.forEach(h => assert(loaderFns.has(h), 'Loader.gs lacks a function for menu item: ' + h));
-    handlers.filter(h => !loaderOwned.includes(h)).forEach(h => assert(entries.includes(h), 'CORE_ENTRIES lacks menu handler: ' + h));
+    handlers.filter(h => !loaderOwned.includes(h) && !/^menuSlot\d$/.test(h)).forEach(h => assert(entries.includes(h), 'CORE_ENTRIES lacks menu handler: ' + h));
     const mainSrc = fs.readFileSync(path.join(CORE, 'Main.gs'), 'utf8');
     [...mainSrc.matchAll(/newTrigger\('([^']+)'\)/g)].forEach(m => { assert(loaderFns.has(m[1]), 'Loader lacks trigger handler ' + m[1]); assert(entries.includes(m[1])); });
     entries.forEach(n => assert(loaderFns.has(n), 'Loader.gs lacks entry function: ' + n));
     const { run } = fresh('normal');
     entries.forEach(n => assert.strictEqual(run('typeof ' + n), 'function', 'core lacks function ' + n));
+    Object.values(JSON.parse(run('JSON.stringify(CORE_SLOTS)'))).forEach(fn => assert.strictEqual(run('typeof ' + fn), 'function', 'slot target missing: ' + fn));
     // Loader の入口は CORE_ENTRIES / ローダー専用 / 予備枠 のどれか
     const stubs = [...loaderSrc.matchAll(/^function ([A-Za-z0-9_]+)\(\) \{ return loader_call_\('([A-Za-z0-9_]+)'/gm)];
     stubs.forEach(m => { assert.strictEqual(m[1], m[2]); assert(entries.includes(m[1]) || /^menuSlot[1-8]$/.test(m[1]), 'orphan stub ' + m[1]); });
@@ -922,12 +923,48 @@ console.log('== loader');
     const order = env.getSheetOrder(); assert.strictEqual(order.indexOf('更新履歴'), order.indexOf('ログ') + 1, order.join(','));
   });
 
+  t('インサイト祭り投稿: トピックタグ付き・「フォロバ100%」必須・直近と被らない・比率0なら抽選に入らない', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    const rows = () => env.sheetValues('インサイト祭り').slice(1).filter(r => r[1]);
+    assert.strictEqual(rows().length, 12, 'seeded');
+    assert(rows().every(r => /フォロバ\s*100\s*%/.test(r[1])), 'every seed has フォロバ100%');
+    assert.strictEqual(run("getSetting_('WEIGHT_INSIGHT')"), 0);
+    // 比率0 → 抽選に出ない
+    for (let i = 0; i < 40; i++) assert.notStrictEqual(run('chooseMode_()'), 'insight');
+    // プレビュー（投稿しない）
+    const pv = run("manualPost_('p', 'insight', true)"); assert.strictEqual(pv.status, 'プレビュー'); assert(/フォロバ100%/.test(pv.text));
+    // 実投稿: topic_tag が付く
+    const r1 = run("manualPost_('t', 'insight', false)"); assert(/成功/.test(r1.status));
+    const created = env.fetchLog.filter(f => f.url.includes('graph.threads.net') && /\/threads(\?|$)/.test(f.url.split('?')[0]) && f.params.payload && f.params.payload.media_type === 'TEXT');
+    assert(created.length && created.every(f => f.params.payload.topic_tag === 'インサイト祭り'), 'topic_tag is sent');
+    // 履歴・使用回数
+    const h = env.sheetValues('投稿履歴'); assert(h.some(r => r[1] === 'インサイト祭り'));
+    assert.strictEqual(rows().reduce((s, r) => s + (Number(r[2]) || 0), 0), 1, 'usage counted');
+    // 直近6回は被らない
+    const seen = [r1.text];
+    for (let i = 0; i < 6; i++) seen.push(run("manualPost_('t', 'insight', false)").text);
+    assert.strictEqual(new Set(seen).size, 7, 'no repeats within the recent window');
+    // 「フォロバ100%」が無い行・無効の行は使わない
+    const sh = env.sheets['インサイト祭り'].api;
+    const n = sh.getLastRow(); for (let i = 3; i <= n; i++) sh.getRange(i, 1).setValue(false);
+    sh.getRange(2, 2).setValue('インサイト祭りです！フォローしてね');
+    assert.throws(() => run("manualPost_('t', 'insight', true)"), /使える文面がありません/);
+    sh.getRange(2, 2).setValue('インサイト祭り\nフォロバ１００％します');
+    assert(/フォロバ/.test(run("manualPost_('t', 'insight', true)").text), 'full-width numerals are accepted');
+    // 比率を設定すると抽選に入る（使える文面があるとき）
+    CUR = { env, run }; setSetting('WEIGHT_INSIGHT', 1000); setSetting('WEIGHT_EMPATHY', 0); setSetting('WEIGHT_QUESTION', 0); setSetting('WEIGHT_PRODUCT', 0);
+    assert.strictEqual(run('chooseMode_()'), 'insight');
+    // メニューの枠が割り当て済み
+    assert.strictEqual(run('CORE_SLOTS.menuSlot2'), 'menuPostInsight');
+  });
+
   t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');
     const keys = () => env.sheetValues('設定').slice(1).map(r => r[4]).filter(Boolean);
     const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
-    assert.strictEqual(VIS.length, 20);
+    assert.strictEqual(VIS.length, 21);
     assert.deepStrictEqual(keys().slice().sort(), VIS.slice().sort(), 'new sheet shows exactly the visible items');
     // 隠れた項目も、既定値で動く
     assert.strictEqual(run("getSetting_('POST_TARGET_MIN')"), 80); assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 30); assert.strictEqual(run("getSetting_('ENDING_ENABLED')"), true);
@@ -960,12 +997,12 @@ console.log('== loader');
     assert.deepStrictEqual(top.subs.map(x => x.name.replace(/（.*/, '')), ['初期セットアップ', '単体投稿実行', '自動投稿設定', 'テーマ・例文', 'メンテナンス']);
     assert.deepStrictEqual(top.subs.map(x => x.items.map(i => i[1])), [
       ['menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate'],
-      ['menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow'],
+      ['menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuSlot2', 'menuRunNow'],
       ['menuSetupTriggers', 'menuRemoveTriggers'],
       ['menuAppendThemes', 'menuGenerateFresh'],
       ['menuMigrate', 'menuBackup', 'menuRefreshToken'],
     ]);
-    assert.strictEqual(top.items.length, 15, 'no top-level loose items');
+    assert.strictEqual(top.items.length, 16, 'no top-level loose items');
     // シートの並び: はじめに が先頭、現在の状況が2番目
     assert.deepStrictEqual(L.env.getSheetOrder().slice(0, 2), ['はじめに', '現在の状況']);
     const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');

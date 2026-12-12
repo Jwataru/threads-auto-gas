@@ -20,7 +20,8 @@ function onOpen() {
         .addItem('a 共感投稿', 'menuPostEmpathy')
         .addItem('b 問いかけ投稿', 'menuPostQuestion')
         .addItem('c 商品投稿', 'menuPostProduct')
-        .addItem('抽選投稿（a・b・c から設定比率に応じて投稿）', 'menuRunNow')
+        .addItem('d インサイト祭り投稿', 'menuSlot2')
+        .addItem('抽選投稿（a〜d から設定比率に応じて投稿）', 'menuRunNow')
     )
     .addSubMenu(
       ui.createMenu('自動投稿設定')
@@ -184,6 +185,8 @@ function menuPost_(title, fn) {
 function menuPostEmpathy() { menuPost_('実際に投稿：共感', testPostEmpathy); }
 function menuPostQuestion() { menuPost_('実際に投稿：問いかけ', testPostQuestion); }
 function menuPostProduct() { menuPost_('実際に投稿：商品あり', testPostOnce); }
+// 予備枠 menuSlot2（Entry.gs の CORE_SLOTS）に割り当てている。Loader.gs の貼り替えが要らないようにするため
+function menuPostInsight() { menuPost_('実際に投稿：インサイト祭り', function () { return manualPost_('テスト投稿（インサイト祭り）', 'insight', false); }); }
 
 function menuRunNow() {
   menuRun_('抽選で1回投稿', function () {
@@ -387,6 +390,7 @@ function diagnoseLines_() {
     lines.push('・自動投稿: ' + (getSetting_('POST_ENABLED') ? 'オン' : 'オフ') + ' / 今日の実施 ' + countAutoPostsToday_() + '回（上限 ' + getSetting_('DAILY_POST_LIMIT') + '回）');
     lines.push('・投稿の時間帯への合わせ: ' + (timeAwareEnabled_() ? 'ON（いまは「' + currentTimeSlot_() + '」。朝の寝かしつけ・夜の朝支度のような、合わない内容を避けます）' : 'OFF（「設定」シートの「投稿の時間帯に合わせる」で切り替え）'));
     lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE') + (productAvailable_() ? '' : '（楽天APIが未設定のため、商品あり投稿は抽選から外れています）'));
+    if (getSetting_('WEIGHT_INSIGHT') > 0) lines.push('・インサイト祭り投稿: 比率 ' + getSetting_('WEIGHT_INSIGHT') + '（トピックタグ「' + insightTopicTag_() + '」）' + (insightAvailable_() ? '' : ' ⚠ 使える文面が無いため、抽選から外れています（「' + SHEET.insight + '」シートに「フォロバ100%」入りの有効な行が必要です）'));
   }
   // ローダー（Loader.gs）経由のときの確認: 本体の入口に対応する関数がローダーにあるか／最後の取得エラー
   if (typeof loader_statusLines_ === 'function') {
@@ -470,6 +474,7 @@ function writeGuideSheet_() {
     [''],
     ['■ 日常の使い方'],
     ['・投稿の頻度・時刻・比率・口調などは「設定」シートで変更（時刻を変えたら「自動投稿設定 → 自動投稿開始」を押し直す）'],
+    ['・「インサイト祭り」シート: インサイト祭り投稿の文面（必ず「フォロバ100%」入り。複数あると被らないように選びます）。「設定」の「投稿比率：インサイト祭り」を1以上にすると、トピックタグ付きで投稿します（初期値は0＝投稿しない）'],
     ['・投稿の記録は「投稿履歴」、動作の記録・エラーは「ログ」シート、アップデートで何が変わったかは「更新履歴」シート'],
     ['・投稿を一時停止したいときは「設定」シートの「自動投稿をオンにする」を外す'],
     ['・履歴の行を無かったことにしたいときは、「ステータス」を「取消」に書き換える（重複防止の対象から外れます）'],
