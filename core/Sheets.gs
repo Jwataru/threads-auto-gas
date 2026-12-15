@@ -5,7 +5,7 @@
  * ■ 設計方針（アップデートしても購入者のデータを壊さない）
  *   1. 列は「見出し名」で読み書きする（列番号に依存しない）→ 列の追加・並べ替え・非表示に強い
  *   2. migrateSheets() は「追加するだけ」: 足りないシート・見出し・設定行だけを足す。既存の値は上書きしない
- *      （「設定」シートの 項目名・説明・区分 は説明文なので最新に更新するが、「値」は触らない）
+ *      （「設定」シートの 項目名・説明 は説明文なので最新に更新するが、「値」は触らない）
  *   3. 構造そのものを変える場合（列名の変更・値の変換など）は MIGRATIONS に移行処理を書く。
  *      適用済みの SCHEMA_VERSION は「生成設定」シートに保存され、未適用の移行だけが順番に1回ずつ実行される
  */
@@ -27,8 +27,8 @@ function getSheetSchemas_() {
   var S = SHEET;
   var schemas = {};
   schemas[S.settings] = {
-    headers: ['区分', '項目名', '値', '説明', 'キー'],
-    widths: [70, 280, 300, 520, 200],
+    headers: ['項目名', '値', '説明', 'キー'],
+    widths: [280, 300, 520, 200],
     textCols: [],
   };
   schemas[S.generated] = {
@@ -643,6 +643,7 @@ function listRule_(values) {
 // 「設定」シート: 不足している設定行だけを足し、説明文を最新に更新する（値は上書きしない）
 function syncSettingsRows_() {
   var name = SHEET.settings;
+  removeLegacyColumn_(name, '区分'); // v1.20.0 で廃止した「区分」列（基本／詳細）
   var info = syncOneSheet_(name, getSheetSchemas_()[name]);
   var sheet = info.sheet;
   var t = readTable_(name);
@@ -653,7 +654,6 @@ function syncSettingsRows_() {
     if (k) existing[k] = r;
   });
 
-  var sectionLabel = { basic: '基本', advanced: '詳細' };
   var toAdd = [];
   var updatedDocs = 0;
   var removeRows = [];
@@ -671,11 +671,11 @@ function syncSettingsRows_() {
       return;
     }
     if (!row) {
-      toAdd.push({ '区分': sectionLabel[def.section], '項目名': def.label, '値': def.def, '説明': def.desc, 'キー': def.key });
+      toAdd.push({ '項目名': def.label, '値': def.def, '説明': def.desc, 'キー': def.key });
       return;
     }
     // 説明用の列だけ最新に（値は触らない）
-    var docs = { '区分': sectionLabel[def.section], '項目名': def.label, '説明': def.desc };
+    var docs = { '項目名': def.label, '説明': def.desc };
     Object.keys(docs).forEach(function (h) {
       if (trimStr_(row[h]) !== trimStr_(docs[h])) {
         sheet.getRange(row._row, col[h] + 1).setValue(docs[h]);
@@ -721,8 +721,18 @@ function syncSettingsRows_() {
   sheet.getRange(2, descCol, Math.max(1, sheet.getLastRow() - 1), 1).setWrap(true).setVerticalAlignment('top').setFontColor('#555555');
   hideKeyColumn_(sheet);
   sheet.getRange(2, col['項目名'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setWrap(true).setVerticalAlignment('top');
-  sheet.getRange(2, col['区分'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setVerticalAlignment('top');
   return { addedRows: toAdd.length, addedHeaders: info.added, updatedDocs: updatedDocs, removedRows: removeRows.length, keptCustom: keptCustom };
+}
+
+// 廃止した列が旧シートに残っていれば削除する（見出し名で探す。無ければ何もしない）
+function removeLegacyColumn_(sheetName, header) {
+  var sheet = getSpreadsheet_().getSheetByName(sheetName);
+  if (!sheet || sheet.getLastColumn() < 1) return false;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(trimStr_);
+  var i = headers.indexOf(header);
+  if (i === -1) return false;
+  sheet.deleteColumn(i + 1);
+  return true;
 }
 
 // 設定の値が、既定値と同じか（空欄も既定値扱い）
