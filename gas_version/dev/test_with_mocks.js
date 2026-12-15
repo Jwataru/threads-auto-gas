@@ -973,6 +973,17 @@ console.log('== loader');
     assert(/宿泊施設（楽天トラベル）/.test(run("buildProductUserPrompt_({ title: 'x', source: 'travel', shop: '京都府', caption: '' }, [], [], [], '')")));
   });
 
+  t('「プロフィール例」タブは作らない。旧版に残っていればアップデートで削除する', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    assert(!env.sheets['プロフィール例'], 'not created');
+    run("ensureSheet_('プロフィール例')");
+    assert(env.sheets['プロフィール例'], 'legacy tab present');
+    run('runMigration({backup:false})');
+    assert(!env.sheets['プロフィール例'], 'legacy tab removed by migration');
+    assert(!/スコープが許可されている場合のみ/.test(run("findSettingDef_('PRODUCT_SOURCE').desc")));
+  });
+
   t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');

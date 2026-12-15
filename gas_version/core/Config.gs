@@ -25,7 +25,6 @@ var SHEET = {
   examples: '例文',
   history: '投稿履歴',
   logs: 'ログ',
-  profileSamples: 'プロフィール例',
   changes: '更新履歴',
 };
 
@@ -105,7 +104,7 @@ var SETTING_DEFS = [
   {
     key: 'PROFILE_TEXT', section: 'basic', label: 'プロフィール文', type: 'text',
     def: '＼ワンオペ育児＆家事をちょっと楽に／\n0歳児と2歳児ママの「マジで買ってよかった」楽天神アイテム本音レポ💡\n子育ての悩み／時短家事ノウハウ／お得なセール情報\nワンオペ奮闘中ママのリアルな呟き投稿中👇',
-    desc: 'Threadsのプロフィール欄そのままでOK。誰に・何を・どんな切り口で発信するか。※サンプル（育児）が入っています。必ず自分のアカウントの内容に書き換えてください（例は「プロフィール例」シート）',
+    desc: 'Threadsのプロフィール欄そのままでOK。誰に・何を・どんな切り口で発信するか。※サンプル（育児）が入っています。必ず自分のアカウントの内容に書き換えてください（ジャンル別の例は、配布の「プロフィール例」ファイルにあります）',
   },
   {
     key: 'PROFILE_SUPPLEMENT', section: 'basic', label: '補足設定', type: 'text',
@@ -120,7 +119,7 @@ var SETTING_DEFS = [
   { key: 'WEIGHT_EMPATHY', section: 'basic', label: '投稿比率：共感つぶやき', type: 'float', def: 3, min: 0, max: 1000, desc: '共感（リンクなし）の重み。比率は「3:2:1」のように重みの合計に対する割合。0にするとその種類は投稿しません' },
   { key: 'WEIGHT_QUESTION', section: 'basic', label: '投稿比率：問いかけ', type: 'float', def: 2, min: 0, max: 1000, desc: '問いかけ（リンクなし・返信を促す）の重み' },
   { key: 'WEIGHT_PRODUCT', section: 'basic', label: '投稿比率：商品あり', type: 'float', def: 1, min: 0, max: 1000, desc: '商品紹介（親投稿＋アフィリエイトリンクの子投稿）の重み' },
-  { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba', 'travel'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品）／ travel=楽天トラベル（宿泊施設）。ichiba・travel は、楽天APIのスコープが許可されている場合のみ使えます。変更したら「設定を生成」をやり直す' },
+  { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba', 'travel'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品）／ travel=楽天トラベル（宿泊施設）。変更したら「設定を生成」をやり直す' },
   { key: 'ENFORCE_CASUAL_TONE', section: 'basic', label: '砕けた独り言口調にする', type: 'bool', def: true, desc: 'TRUE=友だちに話すような独り言口調 ／ FALSE=丁寧語などプロフィールの口調に従う' },
   { key: 'CLAIM_OWN_EXPERIENCE', section: 'basic', label: '体験談（使った・買ってよかった）を書かせる', type: 'bool', def: false, desc: '実際に使っている商品だけを紹介する運用のときだけ TRUE。FALSE の間は「気になってる」「候補にしてる」など検討ベースで書きます' },
   { key: 'AFFILIATE_DISCLOSURE', section: 'basic', label: 'アフィリエイト表記', type: 'string', def: '※アフィリエイトリンクを含みます', desc: '商品投稿の子投稿の末尾に付ける注記' },

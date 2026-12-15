@@ -54,6 +54,7 @@ function createEnv(opts = {}) {
     getName: () => 'mock',
     copy: (n) => ({ getUrl: () => 'https://docs.google.com/spreadsheets/d/COPY', getName: () => n }),
     getSheets: () => ss._order.map(n => env.sheets[n].api),
+    deleteSheet: (sh) => { const n = sh.getName(); delete env.sheets[n]; ss._order = ss._order.filter(x => x !== n); },
     toast: () => {},
   };
   const chain = new Proxy({}, { get: (t, k) => (k === 'build' ? () => ({}) : () => chain) });
