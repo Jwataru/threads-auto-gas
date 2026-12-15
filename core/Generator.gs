@@ -535,8 +535,8 @@ function evaluateAppend_(o) {
   var targets = [];
   var skips = [];
   var window = getSetting_('RECENT_THEME_WINDOW');
-  var threshold = getSetting_('MIN_UNUSED_THEMES_THRESHOLD');
-  var batch = getSetting_('APPEND_BATCH_COUNT');
+  var threshold = INTERNAL.UNUSED_THEMES_THRESHOLD;
+  var batch = INTERNAL.APPEND_BATCH_COUNT;
   var weightKeyOf = { empathyThemes: 'WEIGHT_EMPATHY', questionThemes: 'WEIGHT_QUESTION', searchQueries: 'WEIGHT_PRODUCT' };
   appendKinds_().forEach(function (k) {
     var cap = k.cap();
@@ -722,7 +722,7 @@ function runAppend_(o) {
     var history = loadHistoryRecords_({ lastN: 1000 });
     var ev = evaluateAppend_({ mode: mode, lists: lists, totals: totals, history: history, productSourceMismatch: genSource !== getSetting_('PRODUCT_SOURCE') });
 
-    logInfo_(tag + ' 判定（直近' + getSetting_('RECENT_THEME_WINDOW') + '件・閾値' + getSetting_('MIN_UNUSED_THEMES_THRESHOLD') + '件以下で追加 / 1回の目安 ' + getSetting_('APPEND_BATCH_COUNT') + '件）');
+    logInfo_(tag + ' 判定（直近' + getSetting_('RECENT_THEME_WINDOW') + '件・閾値' + INTERNAL.UNUSED_THEMES_THRESHOLD + '件以下で追加 / 1回の目安 ' + INTERNAL.APPEND_BATCH_COUNT + '件）');
     ev.targets.forEach(function (t) { logInfo_('  ✔ ' + t.label + ': ' + t.detail + ' → ' + t.want + '件を追加生成します'); });
     ev.skips.forEach(function (sk) {
       result.skipped.push(sk.label + ': ' + sk.reason);

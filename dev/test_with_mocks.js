@@ -679,12 +679,12 @@ console.log('== loader');
     assert(/・テーマの自動追加: OFF/.test(st) && /「テーマを自動で追加する」を TRUE に/.test(st), st);
     // 閾値を上げて「残り少ない」状態にする → 追加をおすすめ（OFF のときは手動の案内）
     const setSetting = (key, val) => { const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値'); let hit = false; v.forEach((row, i) => { if (i > 0 && row[kc] === key) { hit = true; sh.getRange(i + 1, vc + 1).setValue(val); } }); if (!hit) { sh.getRange(v.length + 1, 1, 1, v.length ? v[0].length : 5).setValues([['詳細', key, val, '', key].concat(new Array(Math.max(0, (v[0] || []).length - 5)).fill(''))]); } };
-    setSetting('MIN_UNUSED_THEMES_THRESHOLD', 100); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
+    L.remote.edit('Config.gs', x => x.replace('UNUSED_THEMES_THRESHOLD: 5,', 'UNUSED_THEMES_THRESHOLD: 100,')); L.remote.publish(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
     assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「テーマ・例文 → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
     // 自動追加を ON → 「自動で追加します」の表示に変わる
     setSetting('AUTO_APPEND_ENABLED', true); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
     assert(/⚠ テーマの追加が必要です（.*）→ 自動追加がオンなので、次の自動投稿のあとにAIが追加します/.test(st) && /・テーマの自動追加: ON/.test(st), st);
-    setSetting('AUTO_APPEND_ENABLED', false); setSetting('MIN_UNUSED_THEMES_THRESHOLD', 5); L.newExecution();
+    setSetting('AUTO_APPEND_ENABLED', false); L.newExecution();
     // 配布元に新しい版がある → 更新を促す
     L.remote.edit('Version.gs', t => t.replace(/TOOL_VERSION = '[0-9.]+'/, "TOOL_VERSION = '9.9.0'")); L.remote.publish();
     L.run("PropertiesService.getScriptProperties().deleteProperty('LATEST_VERSION_SEEN')"); L.run('menuSetupTriggers()'); st = status();
@@ -802,11 +802,9 @@ console.log('== loader');
     assert(failed, 'morning post mentioning 寝る前 is rejected after retries');
     at(21); { const r = run('testPostQuestion()'); assert(/成功|親のみ/.test(r.status), 'same text is fine at night: ' + JSON.stringify(r)); }
     at(8);
-    // オフにすると、すべて無効
-    const sv = env.sheets['設定'].api; const sv2 = env.sheetValues('設定'); const ri = sv2.findIndex(r => r[3] === 'TIME_AWARE_POSTING'); assert(ri > 0, 'setting exists'); sv.getRange(ri + 1, 2).setValue(false); run('resetSettingsCache_()');
-    assert.strictEqual(run('buildTimeBlock_()'), ''); assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('寝かしつけ'))")).length, 0);
-    assert.strictEqual(JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけ']))")).length, 1);
-    assert(/投稿の時間帯への合わせ: OFF/.test(JSON.parse(run('JSON.stringify(diagnoseLines_())')).join('\n')));
+    // 設定項目は廃止（常にオン）
+    assert.strictEqual(run('timeAwareEnabled_()'), true);
+    assert(!env.sheetValues('設定').some(r => r[3] === 'TIME_AWARE_POSTING'), 'no longer on the sheet');
   });
 
   t('初期値は haiku-5-5 / ichiba。「生成設定」から内部用の行が消え、旧シートの値はプロパティに引き継がれる', () => {
@@ -941,6 +939,19 @@ console.log('== loader');
     run('syncSettingsRows_()'); assert.deepStrictEqual(env.sheetValues('設定').slice(1).map(r => r.join('|')), before, 'idempotent');
   });
 
+  t('「設定」の項目は指定の順に並ぶ（旧シートで順番がばらばらでも、アップデートで並べ直す。値はそのまま）', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
+    assert.deepStrictEqual(env.sheetValues('設定').slice(1).map(r => r[3]).filter(Boolean), VIS, 'new sheet is in order');
+    setSettingIn(env, run, 'WEIGHT_QUESTION', 9);
+    const g = env.sheets['設定'].grid; const rows = g.slice(1).reverse(); g.splice(1, rows.length, ...rows); // 逆順にする
+    run('syncSettingsRows_()');
+    const after = env.sheetValues('設定').slice(1).filter(r => r[3]);
+    assert.deepStrictEqual(after.map(r => r[3]), VIS, 'reordered');
+    assert.strictEqual(Number(run("getSetting_('WEIGHT_QUESTION')")), 9, 'value kept');
+  });
+
   t('楽天トラベル: ホテル検索（formatVersion=2 の形）→ 共通の商品に変換／0件(404)はエラー扱いしない／ORは使わない', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()'); run('refreshSettings({confirm:false})');
@@ -997,7 +1008,7 @@ console.log('== loader');
     run('setupSheets()');
     const keys = () => env.sheetValues('設定').slice(1).map(r => r[3]).filter(Boolean);
     const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
-    assert.strictEqual(VIS.length, 18);
+    assert.strictEqual(VIS.length, 15);
     assert.deepStrictEqual(keys().slice().sort(), VIS.slice().sort(), 'new sheet shows exactly the visible items');
     // 隠れた項目も、既定値で動く
     assert.strictEqual(run("getSetting_('POST_TARGET_MIN')"), 80); assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 30); assert.strictEqual(run("getSetting_('ENDING_ENABLED')"), true);

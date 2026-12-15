@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.20.0",
+  "coreVersion": "1.21.1",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "a268d8abdb5ff08d7cc7a49e151bde9915c81b170ab9ee506b0b9c6207d50c51",
+  "hash": "bbcba7f3e354193d59fa1f27c6b26677afa6f49e9751dc0da8d4b34b937aa090",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 16565,
-      "sha256": "888b4f4563975b0d4959e31ed9b6b695422ad9c33a6b6ec063e23b5e321af48a"
+      "bytes": 17694,
+      "sha256": "b167b31aa4c7c382a0108760aeeab33ad7555fef043fe59d2caa5fe01e488f21"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 30948,
-      "sha256": "5d61d0821e2d754f75bf918508363f7cdd0df90d2367adc3fdc3dc6fb714b743"
+      "bytes": 30051,
+      "sha256": "9a72aeda2eef25c9d1c3fd026abecdb8b5664dd2cd253c645d20d86b83f36e41"
     },
     {
       "name": "Utils.gs",
@@ -32,8 +32,8 @@
     },
     {
       "name": "Sheets.gs",
-      "bytes": 51858,
-      "sha256": "c4decdefac905bd6c0f4652fddc280523217cdd88ed8b0ded2c33d4b9cf95e38"
+      "bytes": 54762,
+      "sha256": "44190aa7419ed689940b0790cd35052588c27a5130321c82565d7315522df994"
     },
     {
       "name": "Prompts.gs",
@@ -57,8 +57,8 @@
     },
     {
       "name": "Generator.gs",
-      "bytes": 42019,
-      "sha256": "9533b57f3fac6c7f75084103552fc5243fcf2a019ed9c85b47ca831665673c26"
+      "bytes": 41987,
+      "sha256": "ff44aae6d4f3c6b91dceddce14488fddcec7e47e9f09bc956be7cd6f524e762e"
     },
     {
       "name": "Poster.gs",
@@ -72,13 +72,13 @@
     },
     {
       "name": "Menu.gs",
-      "bytes": 43918,
-      "sha256": "dd2965b73d6285c01e175da8248187eb5ed4a03da9e9eb861acf620b21d955ba"
+      "bytes": 43820,
+      "sha256": "a202ae7be38c1eddaf6156c9f1691df2c3797b193b6d9393dacc4d6c11309bb4"
     },
     {
       "name": "TimeSlot.gs",
-      "bytes": 8252,
-      "sha256": "ce1121911fb961c4db27d5a9d4eed307280b910d4b06a70594cbbad9d37a41ac"
+      "bytes": 8155,
+      "sha256": "0431c941d476276027e52c21e7d949761ad4ebced2b47cdf51b9ddba2267a4f0"
     }
   ]
 }

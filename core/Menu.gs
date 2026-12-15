@@ -385,7 +385,7 @@ function diagnoseLines_() {
   if (sheetsOk) {
     lines.push('・Claudeのモデル: ' + getSetting_('CLAUDE_MODEL') + '（「設定」シートで変更すると、次の投稿から反映されます）');
     lines.push('・今日の自動投稿: ' + countAutoPostsToday_() + '回実施（投稿する時刻: ' + getSetting_('POST_HOURS') + '）');
-    lines.push('・投稿の時間帯への合わせ: ' + (timeAwareEnabled_() ? 'ON（いまは「' + currentTimeSlot_() + '」。朝の寝かしつけ・夜の朝支度のような、合わない内容を避けます）' : 'OFF（「設定」シートの「投稿の時間帯に合わせる」で切り替え）'));
+    lines.push('・投稿の時間帯への合わせ: ' + (timeAwareEnabled_() ? 'ON（いまは「' + currentTimeSlot_() + '」。朝の寝かしつけ・夜の朝支度のような、合わない内容を避けます）' : 'OFF'));
     lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE') + (productAvailable_() ? '' : '（楽天APIが未設定のため、商品あり投稿は抽選から外れています）'));
   }
   // ローダー（Loader.gs）経由のときの確認: 本体の入口に対応する関数がローダーにあるか／最後の取得エラー
@@ -578,7 +578,7 @@ function updateAdviceLines_() {
 }
 
 // テーマ追加生成が必要かの判定。「自動で追加する」がオンのときに実際に追加される条件（evaluateAppend_ の auto）と同じ基準で判定する
-//   直近 RECENT_THEME_WINDOW 回の投稿で使っていない有効テーマが、閾値（MIN_UNUSED_THEMES_THRESHOLD）以下になった種類が対象
+//   直近 RECENT_THEME_WINDOW 回の投稿で使っていない有効テーマが、閾値（UNUSED_THEMES_THRESHOLD）以下になった種類が対象
 //   戻り値: { headline, details:[行], autoLines:[行], needed:bool }
 function themeAdvice_() {
   var out = { headline: '', details: [], autoLines: [], needed: false };
@@ -597,7 +597,7 @@ function themeAdvice_() {
   var history = loadHistoryRecords_({ lastN: 1000 });
   var ev = evaluateAppend_({ mode: 'auto', lists: lists, totals: totals, history: history, productSourceMismatch: genSource !== getSetting_('PRODUCT_SOURCE') });
   var window = getSetting_('RECENT_THEME_WINDOW');
-  var threshold = getSetting_('MIN_UNUSED_THEMES_THRESHOLD');
+  var threshold = INTERNAL.UNUSED_THEMES_THRESHOLD;
   var targetKeys = {};
   ev.targets.forEach(function (t) { targetKeys[t.key] = true; });
   var skipOf = {};

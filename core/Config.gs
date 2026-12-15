@@ -68,6 +68,8 @@ var INTERNAL = {
   CLAUDE_MAX_TOKENS_APPEND: 1500,
   SETTINGS_MAX_ATTEMPTS: 3, // 設定生成の最大試行回数（最初の1回＋やり直し2回）
   APPEND_MAX_ATTEMPTS: 2,
+  UNUSED_THEMES_THRESHOLD: 5, // 自動追加のトリガー: 直近で未使用のテーマがこの件数以下になった種類を追加する（固定）
+  APPEND_BATCH_COUNT: 5, // 1回の追加生成件数（種類ごと・固定）
   EXAMPLES_PER_KIND: 2, // （互換用。生成数は「例文」シートのパターン設定の数で決まる）
   MAX_EXAMPLES_IN_PROMPT: 4, // プロンプトに載せる例文の最大数（種別ごと。手入力の例文が多くてもここまで）
   PRODUCT_CAPTION_MAX_CHARS: 600,
@@ -88,11 +90,21 @@ var INTERNAL = {
 // 「設定」シートに表示する項目（購入者が触る想定のもの）。ここに無い項目はシートに出さず、既定値で動く
 //   （過去に値を変えた行は、動作が変わらないようシートに残す）
 var SETTING_VISIBLE_KEYS = [
-  'PROFILE_TEXT', 'PROFILE_SUPPLEMENT',
-  'POST_HOURS', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT',
-  'PRODUCT_SOURCE', 'ENFORCE_CASUAL_TONE', 'CLAIM_OWN_EXPERIENCE', 'AFFILIATE_DISCLOSURE',
-  'TIME_AWARE_POSTING', 'AUTO_APPEND_ENABLED', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT',
-  'ERROR_NOTIFY_EMAIL', 'REFRESH_TOKEN_WEEKLY', 'BACKUP_ON_UPDATE', 'CLAUDE_MODEL',
+  'PROFILE_TEXT',
+  'PROFILE_SUPPLEMENT',
+  'PRODUCT_SOURCE',
+  'POST_HOURS',
+  'WEIGHT_EMPATHY',
+  'WEIGHT_QUESTION',
+  'WEIGHT_PRODUCT',
+  'ENFORCE_CASUAL_TONE',
+  'CLAIM_OWN_EXPERIENCE',
+  'AFFILIATE_DISCLOSURE',
+  'ERROR_NOTIFY_EMAIL',
+  'CLAUDE_MODEL',
+  'REFRESH_TOKEN_WEEKLY',
+  'AUTO_APPEND_ENABLED',
+  'BACKUP_ON_UPDATE',
 ];
 
 function isSettingVisible_(key) {
@@ -121,7 +133,6 @@ var SETTING_DEFS = [
   { key: 'ENFORCE_CASUAL_TONE', section: 'basic', label: '砕けた独り言口調にする', type: 'bool', def: true, desc: 'TRUE=友だちに話すような独り言口調 ／ FALSE=丁寧語などプロフィールの口調に従う' },
   { key: 'CLAIM_OWN_EXPERIENCE', section: 'basic', label: '体験談（使った・買ってよかった）を書かせる', type: 'bool', def: false, desc: '実際に使っている商品だけを紹介する運用のときだけ TRUE。FALSE の間は「気になってる」「候補にしてる」など検討ベースで書きます' },
   { key: 'AFFILIATE_DISCLOSURE', section: 'basic', label: 'アフィリエイト表記', type: 'string', def: '※アフィリエイトリンクを含みます', desc: '商品投稿の子投稿の末尾に付ける注記' },
-  { key: 'TIME_AWARE_POSTING', section: 'basic', label: '投稿の時間帯に合わせる', type: 'bool', def: true, desc: 'TRUE=朝に寝かしつけ・夜に朝の支度のように、投稿する時間帯に合わない内容を避けます（いまの時間帯をAIに伝える／時間帯が決まっているテーマを合わない時間に選ばない／合わない場面があれば書き直させる）。時間帯は 朝5〜10時・昼11〜15時・夕方16〜18時・夜19〜23時・深夜0〜4時。テーマ側で時間帯を指定したいときは「テーマ管理」の「時間帯」列に入力' },
   { key: 'AUTO_APPEND_ENABLED', section: 'basic', label: 'テーマを自動で追加する', type: 'bool', def: false, desc: 'TRUE にすると、「現在の状況」に「⚠ テーマ追加生成をおすすめします」が出る状態（直近で使っていないテーマが少ない）になったとき、自動投稿のあとにAIがテーマを自動で追加します（そのたびにClaude APIの料金がかかります）。FALSE（初期値）のときは、メニュー「テーマ・例文 → テーマ追加生成」で手動で追加します' },
   { key: 'ERROR_NOTIFY_EMAIL', section: 'basic', label: 'エラー通知メール宛先', type: 'string', def: '', desc: '自動投稿が失敗したときにメールを送る宛先（空欄=送らない。ログシートには必ず記録されます）' },
   { key: 'REFRESH_TOKEN_WEEKLY', section: 'basic', label: 'Threadsトークンを毎週自動更新する', type: 'bool', def: true, desc: '長期トークンは約60日で切れるため、毎週更新します（トリガーを設定し直すと反映）' },
@@ -140,8 +151,6 @@ var SETTING_DEFS = [
   { key: 'ENDING_TYPES_ENABLED', section: 'advanced', label: '使うオチの型', type: 'list', def: 'relax,rule,growth,warm,next,cute', desc: 'カンマ区切り。relax=割り切り・気楽 / rule=工夫・ルール化 / growth=気づき・成長 / warm=ほっこり / next=次の行動へ / cute=クスッと笑い。使いたくない型は外す' },
   { key: 'ENDING_RECENT_WINDOW', section: 'advanced', label: 'オチの偏りを見る直近件数', type: 'int', def: 6, min: 2, max: 30, desc: '共感・商品あり合わせて直近この件数で多く使った型ほど、次は選ばれにくくなります' },
   { key: 'ENDING_RELAX_WEIGHT', section: 'advanced', label: '割り切り・気楽オチの出やすさ', type: 'float', def: 0.5, min: 0, max: 10, desc: '他の型を1としたときの重み。小さいほど出にくい（0=使わない）。直近2件に出ていたら必ず避けます' },
-  { key: 'MIN_UNUSED_THEMES_THRESHOLD', section: 'advanced', label: '自動追加のトリガー（未使用テーマ数）', type: 'int', def: 5, min: 0, max: 100, desc: '直近で未使用のテーマがこの数以下になったら追加生成の対象' },
-  { key: 'APPEND_BATCH_COUNT', section: 'advanced', label: '1回の追加生成件数（種類ごと）', type: 'int', def: 6, min: 1, max: 20, desc: '追加生成で増やすテーマ数の目安' },
   { key: 'MAX_THEMES_PER_KIND', section: 'advanced', label: 'テーマの保持上限（共感・問いかけ）', type: 'int', def: 50, min: 10, max: 500, desc: '上限に達した種類は自動追加しません（不要な行は無効にするか削除）' },
   { key: 'MAX_SEARCH_QUERIES', section: 'advanced', label: '検索テーマの保持上限', type: 'int', def: 40, min: 10, max: 500, desc: '商品検索テーマの上限' },
   { key: 'EXTRA_BROAD_KEYWORD_WORDS', section: 'advanced', label: '「広すぎる検索語」の追加（ジャンル固有）', type: 'list', def: '', desc: 'カンマ区切り。例: 筋トレ系なら トレーニング,ダイエット。これだけで作った検索語は広すぎるとして弾きます' },

@@ -659,7 +659,7 @@ function syncSettingsRows_() {
   var removeRows = [];
   var keptCustom = [];
   // 取り下げた項目（v1.17.0 で追加した「インサイト祭り」関連）が残っていれば消す
-  ['WEIGHT_INSIGHT', 'INSIGHT_TOPIC_TAG', 'POST_ENABLED', 'DAILY_POST_LIMIT'].forEach(function (k) { if (existing[k]) removeRows.push(existing[k]._row); });
+  ['WEIGHT_INSIGHT', 'INSIGHT_TOPIC_TAG', 'POST_ENABLED', 'DAILY_POST_LIMIT', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT', 'TIME_AWARE_POSTING'].forEach(function (k) { if (existing[k]) removeRows.push(existing[k]._row); });
   SETTING_DEFS.forEach(function (def) {
     var row = existing[def.key];
     if (!isSettingVisible_(def.key)) {
@@ -692,6 +692,11 @@ function syncSettingsRows_() {
     appendObjects_(name, toAdd);
   }
 
+  reorderSettingsRows_(sheet, name);
+
+  // 項目の並びを SETTING_VISIBLE_KEYS の順にそろえる（旧シートも並べ直す。値はそのまま）
+  reorderSettingRows_(sheet, col);
+
   // 入力規則・書式を全行に適用（行ごとに型が違うため）
   var t2 = readTable_(name);
   var valCol = col['値'] + 1;
@@ -711,17 +716,42 @@ function syncSettingsRows_() {
       cell.setNumberFormat('@').setDataValidation(listRule_(def.options));
     } else if (def.type === 'int' || def.type === 'float') {
       cell.setNumberFormat('General');
+      if (typeof r['値'] === 'string') { var pn = parseSettingValue_(def, r['値']); if (pn.ok) cell.setValue(pn.value); }
     } else {
       cell.setNumberFormat('@');
     }
     cell.setBackground('#fff8e1').setVerticalAlignment('top').setWrap(true);
-    if (def.type === 'text') sheet.setRowHeight(r._row, 110);
+    sheet.setRowHeight(r._row, def.type === 'text' ? 110 : 40);
   });
   var descCol = col['説明'] + 1;
   sheet.getRange(2, descCol, Math.max(1, sheet.getLastRow() - 1), 1).setWrap(true).setVerticalAlignment('top').setFontColor('#555555');
   hideKeyColumn_(sheet);
   sheet.getRange(2, col['項目名'] + 1, Math.max(1, sheet.getLastRow() - 1), 1).setWrap(true).setVerticalAlignment('top');
   return { addedRows: toAdd.length, addedHeaders: info.added, updatedDocs: updatedDocs, removedRows: removeRows.length, keptCustom: keptCustom };
+}
+
+// 「設定」シートの行を、表示項目の並び順（SETTING_VISIBLE_KEYS）にそろえる。順番が合っていれば何もしない
+function reorderSettingRows_(sheet, col) {
+  var last = lastDataRow_(sheet);
+  if (last < 2) return false;
+  var lastCol = sheet.getLastColumn();
+  var rows = sheet.getRange(2, 1, last - 1, lastCol).getValues();
+  var kc = col['キー'];
+  var order = function (r, i) {
+    var k = trimStr_(r[kc]);
+    var idx = SETTING_VISIBLE_KEYS.indexOf(k);
+    return (idx === -1 ? 1000 : idx) * 10000 + i; // 表示項目以外は末尾（元の順）
+  };
+  var sorted = rows.map(function (r, i) { return { r: r, o: order(r, i) }; })
+    .sort(function (a, b) { return a.o - b.o; }).map(function (x) { return x.r; });
+  var same = sorted.every(function (r, i) { return r === rows[i]; });
+  if (same) return false;
+  var range = sheet.getRange(2, 1, sorted.length, lastCol);
+  if (typeof range.clearDataValidations === 'function') range.clearDataValidations();
+  sheet.getRange(2, col['値'] + 1, sorted.length, 1).setNumberFormat('@');
+  range.setValues(sorted);
+  for (var i = 0; i < sorted.length; i++) sheet.setRowHeight(i + 2, 30); // 本文の行の高さは、あとの書式処理で付け直す
+  return true;
 }
 
 // 廃止した列が旧シートに残っていれば削除する（見出し名で探す。無ければ何もしない）
@@ -732,6 +762,25 @@ function removeLegacyColumn_(sheetName, header) {
   var i = headers.indexOf(header);
   if (i === -1) return false;
   sheet.deleteColumn(i + 1);
+  return true;
+}
+
+// 「設定」シートの行を、SETTING_VISIBLE_KEYS の順に並べ替える（表示する項目が先頭・それ以外の残した行は末尾。順序が同じなら何もしない）
+function reorderSettingsRows_(sheet, name) {
+  var t = readTable_(name);
+  if (!t.rows.length) return false;
+  var rank = function (r) { var i = SETTING_VISIBLE_KEYS.indexOf(trimStr_(r['キー'])); return i === -1 ? 1000 : i; };
+  var ordered = t.rows.map(function (r, i) { return { r: r, i: i }; }).sort(function (a, b) { return (rank(a.r) - rank(b.r)) || (a.i - b.i); });
+  if (ordered.every(function (o, idx) { return o.i === idx; })) return false;
+  var firstRow = t.rows[0]._row;
+  if (t.rows[t.rows.length - 1]._row - firstRow + 1 !== t.rows.length) return false; // 途中に空行があるときは触らない
+  var lastCol = sheet.getLastColumn();
+  var range = sheet.getRange(firstRow, 1, t.rows.length, lastCol);
+  var values = range.getValues();
+  var out = ordered.map(function (o) { return values[o.i]; });
+  // 値が時刻などに化けないよう、いったん全体をテキスト書式にしてから書く（書式はこの後の処理で行ごとに直す）
+  range.setNumberFormat('@');
+  range.setValues(out);
   return true;
 }
 

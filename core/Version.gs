@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.20.0';
+var TOOL_VERSION = '1.21.1';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -21,6 +21,9 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 // ※ note は購入者に「更新履歴」シートで見える文。何が変わったかを、購入者の言葉で書く（ファイル名などは「変更:」以降に書く。シートには出ない）
 var CHANGELOG = [
+  { version: '1.21.1', schema: 2, date: '2026-12-15', note: 'メニュー「テーマ・例文」（テーマ追加生成／設定を作り直す）を元の位置に戻しました。変更: Menu.gs / Products.gs / Version.gs' },
+  { version: '1.21.0', schema: 2, date: '2026-12-15', note: '①「設定」の項目を整理: 「投稿の時間帯に合わせる」を削除（常にオンで動きます）。テーマの自動追加の基準（未使用テーマ5件以下）と1回の追加件数（種類ごとに5件）は固定です。②「設定」の項目の並びを、使う順に並べ替えました（値は変わりません）。変更: Config.gs / Sheets.gs / Menu.gs / TimeSlot.gs / Products.gs / Version.gs' },
+  { version: '1.21.0', schema: 2, date: '2026-12-15', note: '「設定」から「自動追加のトリガー（未使用テーマ数）」と「1回の追加生成件数」を削除しました（どちらも5で固定）。あわせて「設定」の項目の並び順を整理しました（値は変わりません）。変更: Config.gs / Sheets.gs / Generator.gs / Menu.gs / Version.gs' },
   { version: '1.20.0', schema: 2, date: '2026-12-15', note: '「設定」シートの「区分」列（基本／詳細）を削除しました。アップデートで自動的に消えます（設定の値は変わりません）。変更: Sheets.gs / Version.gs' },
   { version: '1.19.0', schema: 2, date: '2026-12-15', note: '「設定」の「自動投稿をオンにする」「1日の投稿上限」を削除しました。自動投稿の開始・停止はメニューの「自動投稿開始／自動投稿停止」だけで行い、1日の投稿回数は「投稿する時刻」の数で決まります。「自動投稿開始」を押すたびに古いトリガーをすべて消して作り直すので、常に1セットだけが動きます。変更: Config.gs / Main.gs / Menu.gs / Sheets.gs / Version.gs' },
   { version: '1.18.1', schema: 2, date: '2026-12-15', note: '「プロフィール例」タブを削除しました（ジャンル別の例は、別ファイルの「プロフィール例10選」で配布します）。「商品の取得元」の説明文を整理。変更: Sheets.gs / Config.gs / Menu.gs / Version.gs' },
