@@ -715,10 +715,10 @@ function syncSettingsRows_() {
     } else if (def.options) {
       cell.setNumberFormat('@').setDataValidation(listRule_(def.options));
     } else if (def.type === 'int' || def.type === 'float') {
-      cell.setNumberFormat('General');
+      cell.setNumberFormat('General').setDataValidation(null); // 別の行から残ったプルダウン・チェックボックスを消す
       if (typeof r['値'] === 'string') { var pn = parseSettingValue_(def, r['値']); if (pn.ok) cell.setValue(pn.value); }
     } else {
-      cell.setNumberFormat('@');
+      cell.setNumberFormat('@').setDataValidation(null);
     }
     cell.setBackground('#fff8e1').setVerticalAlignment('top').setWrap(true);
     sheet.setRowHeight(r._row, def.type === 'text' ? 110 : 40);
