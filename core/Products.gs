@@ -2,10 +2,10 @@
  * Products.gs
  * 商品の取得・選定。Node.js版 product_provider.mjs ＋ post_once.mjs の「商品を選ぶ部分」の移植。
  *
- *  - 商品プロバイダ（楽天ブックス books / 楽天市場 ichiba）の違い（エンドポイント・クエリ・レスポンス）をここに閉じ込める
+ *  - 商品プロバイダ（楽天ブックス books / 楽天市場 ichiba / 楽天トラベル travel）の違い（エンドポイント・クエリ・レスポンス）をここに閉じ込める
  *  - 呼び出し側（Poster.gs）には、どちらでも同じ形の「共通商品オブジェクト」だけを返す
  *      { source, id, key, aliasKeys, title, price, caption, author, shop, affiliateUrl }
- *  - 重複防止キー: books は ISBN 等（接頭辞なし）/ ichiba は "ichiba:<itemCode>" / 共通でタイトルの正規化キー "title:<...>"
+ *  - 重複防止キー: books は ISBN 等（接頭辞なし）/ ichiba は "ichiba:<itemCode>" / travel は "travel:<hotelNo>" / 共通でタイトルの正規化キー "title:<...>"
  *    ISBN が取れれば "isbn:<13桁>" も補助キーに持つ（取得元をまたいでも同じ本を重複投稿しない）
  */
 
@@ -177,6 +177,73 @@ function getProviderDef_(source) {
       },
     };
   }
+  if (source === 'travel') {
+    return {
+      label: '楽天トラベル',
+      supportsOr: false, // 楽天トラベルのキーワード検索は AND のみ（OR 検索は無い）
+      minKeywordChars: 2, // keyword は2文字以上
+      endpoint: function () { return getSecret_('RAKUTEN_TRAVEL_ENDPOINT') || INTERNAL.TRAVEL_ENDPOINT; },
+      genreIdOf: function () { return null; }, // ジャンルIDは無い（地区は TRAVEL_EXTRA_PARAMS の middleClassCode で絞れる）
+      buildParams: function (q, plan, settings) {
+        var p = {
+          applicationId: getSecret_('RAKUTEN_APP_ID'),
+          accessKey: getSecret_('RAKUTEN_ACCESS_KEY'),
+          affiliateId: getSecret_('RAKUTEN_AFFILIATE_ID'),
+          keyword: q.keyword,
+          sort: plan.sort,
+          page: String(plan.page),
+          hits: String(settings.hits),
+          format: 'json',
+          formatVersion: '2',
+          responseType: 'middle',
+        };
+        Object.keys(settings.extraParams).forEach(function (k) { p[k] = settings.extraParams[k]; });
+        return p;
+      },
+      // レスポンスの形の違い（{hotels:[{hotel:[{hotelBasicInfo},{hotelRatingInfo}]}]} / formatVersion=2 の {hotels:[[{hotelBasicInfo},{hotelRatingInfo}]]}）を、
+      // { hotelBasicInfo, hotelRatingInfo, ... } の1つのオブジェクトにまとめる
+      extractItems: function (data) {
+        var hotels = data.hotels || data.Hotels || [];
+        return (Array.isArray(hotels) ? hotels : []).map(function (h) {
+          var parts = Array.isArray(h) ? h : (h && Array.isArray(h.hotel) ? h.hotel : [h && h.hotel ? h.hotel : h]);
+          var merged = {};
+          parts.forEach(function (part) {
+            if (part && typeof part === 'object') Object.keys(part).forEach(function (k) { merged[k] = part[k]; });
+          });
+          return merged;
+        });
+      },
+      normalizeItem: function (item) {
+        var b = item.hotelBasicInfo || item;
+        var r = item.hotelRatingInfo || {};
+        var no = b.hotelNo;
+        var url = str_(b.hotelInformationUrl);
+        if (!no || !url) return null; // affiliateId を付けて取得した hotelInformationUrl がアフィリエイトURLになる
+        var area = [b.address1, b.address2].filter(Boolean).join('');
+        var review = Number(b.reviewAverage) > 0 ? '口コミ平均 ' + b.reviewAverage + '（' + (b.reviewCount || 0) + '件）' : '';
+        var parts = [
+          stripHtml_(b.hotelSpecial),
+          b.nearestStation ? '最寄り駅: ' + b.nearestStation : '',
+          stripHtml_(b.access) ? 'アクセス: ' + stripHtml_(b.access) : '',
+          review,
+          Number(r.breakfastAverage) > 0 ? '朝食 ' + r.breakfastAverage : '',
+          Number(r.bathAverage) > 0 ? '風呂 ' + r.bathAverage : '',
+        ].filter(Boolean);
+        return {
+          source: 'travel',
+          id: String(no),
+          key: 'travel:' + no,
+          aliasKeys: [],
+          title: str_(b.hotelName).trim(),
+          price: b.hotelMinCharge, // 1室1泊の最安値の目安（税サ込）。時期・プランで変わる
+          caption: parts.join(' / '),
+          author: '',
+          shop: area,
+          affiliateUrl: url,
+        };
+      },
+    };
+  }
   return null;
 }
 
@@ -226,12 +293,14 @@ function throttleRakuten_() {
 // 商品プロバイダを取得する。戻り値: { id, label, settings, genreIdOf(query), search(query, {page, sort}) }
 function getProductProvider_(source) {
   var def = getProviderDef_(source);
-  if (!def) throw new Error('「設定」シートの「商品の取得元」が不正です: ' + JSON.stringify(source) + '（books か ichiba）');
+  if (!def) throw new Error('「設定」シートの「商品の取得元」が不正です: ' + JSON.stringify(source) + '（books か ichiba か travel）');
   var settings = getProductSourceSettings_(source);
 
   return {
     id: source,
     label: def.label,
+    supportsOr: def.supportsOr !== false,
+    minKeywordChars: def.minKeywordChars || 1,
     settings: settings,
     genreIdOf: function (q) { return def.genreIdOf(q); },
 
@@ -251,11 +320,13 @@ function getProductProvider_(source) {
           hint: '（' + def.label + 'APIのスコープ・アクセスキー・許可ドメイン（RAKUTEN_REFERER）の設定を確認してください）',
         });
       } catch (e) {
+        // 楽天トラベルは、該当が0件のとき HTTP 404（not_found）を返す。エラーではなく「0件」として扱う
+        if (source === 'travel' && e.status === 404) return { products: [], error: '投稿可能な商品が0件でした' };
         return { products: [], error: e.message, failed: true }; // 通信・制限などのエラー（「0件」とは区別する）
       }
 
       // レスポンス形状の違い（{ Items: [{ Item: {...} }] } / formatVersion=2 の { Items: [{...}] } / 小文字キー）を吸収する
-      var rawItems = data.Items || data.items || [];
+      var rawItems = def.extractItems ? def.extractItems(data) : (data.Items || data.items || []);
       var items = (Array.isArray(rawItems) ? rawItems : [])
         .map(function (x) { return (x && (x.Item || x.item)) || x; })
         .filter(Boolean);
@@ -324,9 +395,9 @@ function searchWithFallback_(provider, plan) {
     if (genreId && !stage.genre) logWarn_('  → ジャンルID ' + genreId + ' では商品が見つからなかったため、ジャンルIDなしで再検索します');
     // 条件の並び: まず元のキーワードで page/sort を変えながら。それでも0件なら、キーワードを短くして（単語を減らして）1回ずつ
     var attempts = chain.map(function (cond) { return { cond: cond, kw: stage.q.keyword, relaxed: false }; });
-    relaxedKeywords_(stage.q.keyword).forEach(function (kw) { attempts.push({ cond: { page: 1, sort: chain[chain.length - 1].sort }, kw: kw, relaxed: true }); });
+    relaxedKeywords_(stage.q.keyword, provider.minKeywordChars).forEach(function (kw) { attempts.push({ cond: { page: 1, sort: chain[chain.length - 1].sort }, kw: kw, relaxed: true }); });
     // 最後の手段: すべての語を「いずれかを含む」（OR）で探す。範囲が広がるので、ターゲットに合うかどうかは後段のAIの選出で絞る
-    if (String(stage.q.keyword || '').split(/[\s　]+/).filter(Boolean).length >= 2) {
+    if (provider.supportsOr && String(stage.q.keyword || '').split(/[\s　]+/).filter(Boolean).length >= 2) {
       attempts.push({ cond: { page: 1, sort: chain[chain.length - 1].sort, or: true }, kw: stage.q.keyword, relaxed: true, or: true });
     }
     for (var c = 0; c < attempts.length; c++) {
@@ -362,10 +433,13 @@ function searchWithFallback_(provider, plan) {
 }
 
 // キーワードを短くした候補（単語が3つ以上なら先頭2つ→先頭1つ、2つなら先頭1つ）。楽天の検索は単語が多いほど（AND検索のため）0件になりやすい
-function relaxedKeywords_(keyword) {
+function relaxedKeywords_(keyword, minChars) {
   var words = String(keyword || '').split(/[\s　]+/).filter(Boolean);
   var out = [];
-  for (var n = words.length - 1; n >= 1 && out.length < 2; n--) out.push(words.slice(0, n).join(' '));
+  for (var n = words.length - 1; n >= 1 && out.length < 2; n--) {
+    var kw = words.slice(0, n).join(' ');
+    if (kw.replace(/\s/g, '').length >= (minChars || 1)) out.push(kw); // 楽天トラベルは2文字以上
+  }
   return out;
 }
 

@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.17.1",
+  "coreVersion": "1.18.0",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "f5393af82ed975ee1ef49913abe05be30d98f8206d5a7edc21f70071a7f8df24",
+  "hash": "30f14cb053b4f5831d8644151dfed2b00e2813ba04e0a6d836d027421f0d0031",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 14683,
-      "sha256": "b168e7d0c55466a3ace3a2f37e86aafd59647b32a7fec368ac193a9c10f9bffc"
+      "bytes": 15420,
+      "sha256": "892e3813af84cac4118b27efd1ac2a0bf9e572946de1f8cbc47b13f793fa89b9"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 30162,
-      "sha256": "740b16bdcf59837a70319f2d2853814dd723945ffd694bb06328ae16fb097265"
+      "bytes": 31465,
+      "sha256": "82a9a6de5c84870fc65318b2c5b787aacc10f1d0d89f5e66880042297fdb8b55"
     },
     {
       "name": "Utils.gs",
@@ -32,18 +32,18 @@
     },
     {
       "name": "Sheets.gs",
-      "bytes": 56612,
-      "sha256": "1134c7ee581e244dec33c313b540c54dcac7e27ed0db7c19923363e2aa38085d"
+      "bytes": 56630,
+      "sha256": "4fb10eef7e563d00ccade9b12bce09ab5fcbaa7621e7ad8956d5d887686a6b0a"
     },
     {
       "name": "Prompts.gs",
-      "bytes": 62240,
-      "sha256": "0386a768f6fb541088012b91b05f7f50245517d29ae4ddac55a0450b3ed7d311"
+      "bytes": 64259,
+      "sha256": "2231444db15d6b27b8eaa505590fbe2a9fcc01cee12c4eb71ab9196d5e795b73"
     },
     {
       "name": "Products.gs",
-      "bytes": 24398,
-      "sha256": "72a1d813010326dec23982f0df8a264640bad2f01c45d951ab46fb64cbfb28ea"
+      "bytes": 28308,
+      "sha256": "730447c1d06259753b34de025c64720306cf527176c5299ff172575d364aa0a0"
     },
     {
       "name": "History.gs",
@@ -72,8 +72,8 @@
     },
     {
       "name": "Menu.gs",
-      "bytes": 43803,
-      "sha256": "d67011d55c47f349cb1a66f70d3526c75f39bcd7d5293002fa13122f25173035"
+      "bytes": 43904,
+      "sha256": "8f7ee1d2c058b53c9d10c96a33a4ed0ca162b684fcbb442addd56abce1d5a98a"
     },
     {
       "name": "TimeSlot.gs",

@@ -132,7 +132,7 @@ function checkConnections_() {
   } else {
     check('楽天API（' + getSetting_('PRODUCT_SOURCE') + '）', function () {
       var provider = getProductProvider_(getSetting_('PRODUCT_SOURCE'));
-      var r = provider.search({ label: '接続確認', keyword: provider.id === 'books' ? '絵本' : '収納' }, { page: 1, sort: provider.settings.sorts[0] });
+      var r = provider.search({ label: '接続確認', keyword: provider.id === 'books' ? '絵本' : provider.id === 'travel' ? '温泉' : '収納' }, { page: 1, sort: provider.settings.sorts[0] });
       if (r.error && !r.products.length) throw new Error(r.error);
       return '接続OK（' + r.products.length + '件取得）';
     });
@@ -477,7 +477,7 @@ function writeGuideSheet_() {
     [''],
     ['■「テーマ管理」シートの使い方（何を投稿するかの「話題のストック」）'],
     ['・種別「共感」「問いかけ」: 共感つぶやき・問いかけ投稿の話題。投稿のたびに1つ選ばれ、AIがその話題で文章を作ります'],
-    ['・種別「商品検索」: 商品あり投稿で、楽天ブックスを探すときの検索キーワードです（「キーワード」「ジャンルID」列）'],
+    ['・種別「商品検索」: 商品あり投稿で、商品（楽天ブックス・楽天市場・楽天トラベルのいずれか）を探すときの検索キーワードです（「キーワード」「ジャンルID」列）'],
     ['・「有効」のチェックを外したテーマは使われません。自分で行を足してもOK（種別とテーマを書く）。手で足した行は、設定を作り直しても残ります'],
     ['・「使用回数」「最終使用」「直近で使用済み」は自動で更新されます（触らなくてOK）。直近で使ったテーマは、同じ話題が続かないように避けられます'],
     ['・テーマが足りなくなったら、メニュー「テーマ・例文 → テーマ追加生成」（Claude APIの料金がかかります）'],

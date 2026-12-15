@@ -933,6 +933,46 @@ console.log('== loader');
     assert(!keys.includes('WEIGHT_INSIGHT') && !keys.includes('INSIGHT_TOPIC_TAG'));
   });
 
+  t('楽天トラベル: ホテル検索（formatVersion=2 の形）→ 共通の商品に変換／0件(404)はエラー扱いしない／ORは使わない', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()'); run('refreshSettings({confirm:false})');
+    CUR = { env, run }; setSetting('PRODUCT_SOURCE', 'travel');
+    assert.strictEqual(run("getSetting_('PRODUCT_SOURCE')"), 'travel');
+    const hotel = (i) => [{ hotelBasicInfo: { hotelNo: 1000 + i, hotelName: 'テスト温泉旅館' + i, hotelInformationUrl: 'https://affiliate.example.com/hotel' + i, hotelMinCharge: 9800 + i, address1: '京都府', address2: '京都市', hotelSpecial: '家族で楽しめる露天風呂', reviewAverage: 4.4, reviewCount: 120, nearestStation: '京都駅', access: 'JR京都駅より徒歩5分' } }, { hotelRatingInfo: { breakfastAverage: 4.5, bathAverage: 4.2 } }];
+    const hotels = Array.from({ length: 12 }, (_, i) => hotel(i));
+    let mode = 'ok';
+    env.handlers.unshift((url) => {
+      if (!url.includes('Travel/KeywordHotelSearch')) return null;
+      if (mode === 'empty') return { status: 404, body: { error: 'not_found', error_description: 'data not found' } };
+      return { body: { pagingInfo: { recordCount: 12 }, hotels } };
+    });
+    const prov = run("(function () { var p = getProductProvider_('travel'); var r = p.search({ label: 't', keyword: '温泉 家族' }, { page: 1, sort: 'standard' }); return JSON.stringify({ n: r.products.length, first: r.products[0], or: p.supportsOr, min: p.minKeywordChars }); })()");
+    const o = JSON.parse(prov);
+    assert.strictEqual(o.n, 12); assert.strictEqual(o.or, false); assert.strictEqual(o.min, 2);
+    assert.strictEqual(o.first.key, 'travel:1000'); assert.strictEqual(o.first.title, 'テスト温泉旅館0'); assert.strictEqual(o.first.price, 9800);
+    assert(/affiliate\.example\.com/.test(o.first.affiliateUrl) && /京都府京都市/.test(o.first.shop) && /口コミ平均 4.4/.test(o.first.caption), JSON.stringify(o.first));
+    const url = env.fetchLog.filter(f => f.url.includes('Travel/KeywordHotelSearch')).pop().url;
+    assert(/formatVersion=2/.test(url) && /keyword=%E6%B8%A9%E6%B3%89%20%E5%AE%B6%E6%97%8F|keyword=%E6%B8%A9%E6%B3%89\+%E5%AE%B6%E6%97%8F/.test(url) && /accessKey=/.test(url), url);
+    // 旧形式（formatVersion=1）の入れ子でも読める
+    env.handlers.unshift((u) => (u.includes('Travel/KeywordHotelSearch') && mode === 'v1' ? { body: { hotels: hotels.slice(0, 3).map(h => ({ hotel: h })) } } : null));
+    mode = 'v1'; assert.strictEqual(JSON.parse(run("(function () { var r = getProductProvider_('travel').search({ label: 't', keyword: '温泉 家族' }, { page: 1, sort: 'standard' }); return JSON.stringify({ n: r.products.length }); })()")).n, 3);
+    // 0件（404）は「失敗」ではなく「0件」
+    mode = 'empty';
+    const e = JSON.parse(run("(function () { var r = getProductProvider_('travel').search({ label: 't', keyword: '存在しない語' }, { page: 1, sort: 'standard' }); return JSON.stringify({ n: r.products.length, failed: !!r.failed }); })()"));
+    assert.strictEqual(e.n, 0); assert.strictEqual(e.failed, false);
+    // 探し直しでOR検索は使わず、1文字になる短縮もしない
+    env.fetchLog.length = 0;
+    assert.throws(() => run('runScheduledPost("product")'), /投稿できる商品が見つかりませんでした/);
+    assert(!env.fetchLog.some(f => /orFlag/.test(f.url)), 'no OR for travel');
+    assert.deepStrictEqual(JSON.parse(run("JSON.stringify(relaxedKeywords_('家 温泉', 2))")), []);
+    // 検索テーマ作成の指示は旅行向け
+    assert(/楽天トラベル/.test(run("getSearchQueryRules_('travel').rules")));
+    // 投稿のプレビュー（宿泊施設の注意が入る）
+    mode = 'ok';
+    const pv = run('previewPostOnce()'); assert.strictEqual(pv.status, 'プレビュー');
+    assert(/宿泊施設（楽天トラベル）/.test(run("buildProductUserPrompt_({ title: 'x', source: 'travel', shop: '京都府', caption: '' }, [], [], [], '')")));
+  });
+
   t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');

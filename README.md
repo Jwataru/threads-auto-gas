@@ -357,7 +357,7 @@ clasp push                             # .claspignore により Loader.gs と ap
 - **トリガーの時刻**：`atHour/nearMinute` 指定は Google の仕様で**前後15分ほどずれます**。`DAILY_POST_LIMIT` と `LockService` により、重複起動でも上限を超えて投稿しません。
 - **トリガー数**：1ユーザー・1プロジェクトあたりの上限があります（投稿時刻を増やしすぎない）。
 - **メール通知**：`MailApp` の1日の送信数に上限があります（エラー通知のみ）。
-- **楽天API**：エンドポイントは `openapi.rakuten.co.jp`（Books `BooksTotal/Search/20170404`、市場 `IchibaItem/Search/20220601`）。許可ドメインを `Referer`／`Origin` ヘッダで送ります。URLが変わったときは、スクリプトプロパティ `RAKUTEN_BOOKS_ENDPOINT` / `RAKUTEN_ICHIBA_ENDPOINT` で上書きできます。
+- **楽天API**：エンドポイントは `openapi.rakuten.co.jp`（Books `BooksTotal/Search/20170404`、市場 `IchibaItem/Search/20220601`、トラベル `Travel/KeywordHotelSearch/20260731`）。許可ドメインを `Referer`／`Origin` ヘッダで送ります。URLが変わったときは、スクリプトプロパティ `RAKUTEN_BOOKS_ENDPOINT` / `RAKUTEN_ICHIBA_ENDPOINT` で上書きできます。
 - **Threads API**：テキスト投稿は「コンテナ作成 → 状態確認 → 公開」。長期トークンは約60日（`refresh_access_token` で延長）。
 - **ログのシークレット**：APIキー・トークンは `redact_` で伏せ字にしてからログシートへ書き込みます。
 - **アフィリエイト表記**：`AFFILIATE_DISCLOSURE` で子投稿に表記を付けられます。各プラットフォーム・楽天の規約に沿って運用してください。

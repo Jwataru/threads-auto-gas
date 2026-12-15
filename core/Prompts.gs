@@ -283,6 +283,19 @@ function getSearchQueryRules_(productSource) {
         SEARCH_QUERY_SPECIFICITY_RULES,
     };
   }
+  if (productSource === 'travel') {
+    return {
+      label: '楽天トラベル',
+      rules:
+        '- 楽天トラベル（キーワードで宿泊施設を探す検索）でヒットしやすい、1〜2語の短い日本語のキーワード（label は短い日本語。keyword と同じでよい）。半角スペースで区切った語はすべて含む（AND）条件になり、語が増えるほど該当が0件になりやすいので、2語までにする\n' +
+        '- 宿泊施設の名前・プラン名・部屋名・特徴にヒットする語にする。例のイメージ: 「温泉 家族」「子連れ 京都」「ファミリー ルーム」「ビュッフェ 子連れ」「露天風呂付き 客室」のような、地名・旅のスタイル・設備・対象（家族・カップルなど）の語\n' +
+        '- 固有名詞（ホテル名・旅館名・チェーン名）は入れない。「格安」「最安値」「セール」などの販促語も入れない\n' +
+        '- プロフィールの軸（ジャンル・ターゲット・悩み・関心）に沿わせ、ターゲットの属性語（家族構成・旅の目的など）を混ぜる（下記の掛け合わせルール）\n' +
+        '- プロフィールの補足設定に、商品の種類の希望・制限（扱いたい物・避けたい物）があれば尊重する。ただし「楽天ブックスAPIを利用するため〜」のように、取得元APIの制約を理由にした記述は、取得元が楽天トラベルの現在は適用しない\n' +
+        '- 15〜20件。重複禁止\n' +
+        SEARCH_QUERY_SPECIFICITY_RULES,
+    };
+  }
   return null;
 }
 
@@ -600,6 +613,7 @@ function buildProductUserPrompt_(product, issues, recentOpeners, recentScenes, e
     '【商品（内容・テーマの把握用。親投稿には商品名を出さない）】',
     'タイトル: ' + product.title,
     product.author ? '著者・アーティスト等: ' + product.author : null,
+    product.source === 'travel' ? '種類: 宿泊施設（楽天トラベル）' + (product.shop ? ' / 所在地: ' + product.shop : '') + '。宿泊料金・空室・設備・口コミの内容は断定しない（変動する・未確認のため）。親投稿には施設名・料金を出さず、旅の悩みや気持ちに沿って書く' : null,
     caption ? '商品説明: ' + caption : '商品説明: （なし。タイトルから分かる範囲だけで書く）',
   ].filter(function (l) { return l !== null; });
   var tb = buildTimeBlock_();

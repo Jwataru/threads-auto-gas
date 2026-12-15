@@ -42,7 +42,7 @@ var SECRET_DEFS = [
 ];
 // 楽天のキー（商品あり投稿だけで使う。未設定でも、共感・問いかけ投稿は動く）
 var RAKUTEN_KEYS = ['RAKUTEN_APP_ID', 'RAKUTEN_ACCESS_KEY', 'RAKUTEN_AFFILIATE_ID', 'RAKUTEN_REFERER'];
-// 任意のスクリプトプロパティ: RAKUTEN_BOOKS_ENDPOINT / RAKUTEN_ICHIBA_ENDPOINT（楽天APIのURLが変わったときの上書き用）
+// 任意のスクリプトプロパティ: RAKUTEN_BOOKS_ENDPOINT / RAKUTEN_ICHIBA_ENDPOINT / RAKUTEN_TRAVEL_ENDPOINT（楽天APIのURLが変わったときの上書き用）
 
 // =====================================================================
 // 3. 内部定数（通常は変更しない。変えるときは開発者が Config.gs を差し替える）
@@ -54,6 +54,7 @@ var INTERNAL = {
   ANTHROPIC_VERSION: '2023-06-01',
   BOOKS_ENDPOINT: 'https://openapi.rakuten.co.jp/services/api/BooksTotal/Search/20170404',
   ICHIBA_ENDPOINT: 'https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601',
+  TRAVEL_ENDPOINT: 'https://openapi.rakuten.co.jp/engine/api/Travel/KeywordHotelSearch/20260731',
 
   TEXT_WAIT_MS: 2000, // コンテナ作成後の待機
   STATUS_RETRIES: 6, // コンテナ状態の確認回数
@@ -119,7 +120,7 @@ var SETTING_DEFS = [
   { key: 'WEIGHT_EMPATHY', section: 'basic', label: '投稿比率：共感つぶやき', type: 'float', def: 3, min: 0, max: 1000, desc: '共感（リンクなし）の重み。比率は「3:2:1」のように重みの合計に対する割合。0にするとその種類は投稿しません' },
   { key: 'WEIGHT_QUESTION', section: 'basic', label: '投稿比率：問いかけ', type: 'float', def: 2, min: 0, max: 1000, desc: '問いかけ（リンクなし・返信を促す）の重み' },
   { key: 'WEIGHT_PRODUCT', section: 'basic', label: '投稿比率：商品あり', type: 'float', def: 1, min: 0, max: 1000, desc: '商品紹介（親投稿＋アフィリエイトリンクの子投稿）の重み' },
-  { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品。APIのスコープが許可されている場合のみ）。変更したら「設定を生成」をやり直す' },
+  { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba', 'travel'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品）／ travel=楽天トラベル（宿泊施設）。ichiba・travel は、楽天APIのスコープが許可されている場合のみ使えます。変更したら「設定を生成」をやり直す' },
   { key: 'ENFORCE_CASUAL_TONE', section: 'basic', label: '砕けた独り言口調にする', type: 'bool', def: true, desc: 'TRUE=友だちに話すような独り言口調 ／ FALSE=丁寧語などプロフィールの口調に従う' },
   { key: 'CLAIM_OWN_EXPERIENCE', section: 'basic', label: '体験談（使った・買ってよかった）を書かせる', type: 'bool', def: false, desc: '実際に使っている商品だけを紹介する運用のときだけ TRUE。FALSE の間は「気になってる」「候補にしてる」など検討ベースで書きます' },
   { key: 'AFFILIATE_DISCLOSURE', section: 'basic', label: 'アフィリエイト表記', type: 'string', def: '※アフィリエイトリンクを含みます', desc: '商品投稿の子投稿の末尾に付ける注記' },
@@ -162,6 +163,11 @@ var SETTING_DEFS = [
   { key: 'ICHIBA_MAX_PAGE', section: 'advanced', label: '楽天市場：ページ範囲', type: 'int', def: 3, min: 1, max: 20, desc: 'page は 1〜この値からランダム' },
   { key: 'ICHIBA_FALLBACK_SORT', section: 'advanced', label: '楽天市場：空振り時のsort', type: 'string', def: 'standard', desc: '検索が空振りしたとき最後に戻す sort（page=1）' },
   { key: 'ICHIBA_EXTRA_PARAMS', section: 'advanced', label: '楽天市場：追加パラメータ', type: 'string', def: 'availability=1', desc: '例: availability=1&minPrice=500（在庫ありのみ・500円以上）' },
+  { key: 'TRAVEL_SORTS', section: 'advanced', label: '楽天トラベル：sort候補', type: 'list', def: 'standard,+roomCharge', desc: '実行ごとにランダムで1つ使います。standard=おすすめ順 / +roomCharge=料金の安い順 / -roomCharge=料金の高い順' },
+  { key: 'TRAVEL_HITS', section: 'advanced', label: '楽天トラベル：1回の取得件数', type: 'int', def: 15, min: 1, max: 30, desc: '最大30' },
+  { key: 'TRAVEL_MAX_PAGE', section: 'advanced', label: '楽天トラベル：ページ範囲', type: 'int', def: 3, min: 1, max: 20, desc: 'page は 1〜この値からランダム' },
+  { key: 'TRAVEL_FALLBACK_SORT', section: 'advanced', label: '楽天トラベル：空振り時のsort', type: 'string', def: 'standard', desc: '検索が空振りしたとき最後に戻す sort' },
+  { key: 'TRAVEL_EXTRA_PARAMS', section: 'advanced', label: '楽天トラベル：追加パラメータ', type: 'string', def: '', desc: '「キー=値」を&でつなぐ。例: middleClassCode=kyoto（地区を絞る）' },
   { key: 'RELEVANCE_GATE_ENABLED', section: 'advanced', label: 'AIによる商品のベスト1選出', type: 'bool', def: true, desc: 'TRUE=候補からターゲットに最も合う1点をAIが選ぶ ／ FALSE=先頭の未投稿商品を使う' },
   { key: 'RELEVANCE_MAX_CANDIDATES', section: 'advanced', label: 'AIに渡す候補の最大件数', type: 'int', def: 12, min: 1, max: 30, desc: '' },
   { key: 'BEST_PICK_CAPTION_CHARS', section: 'advanced', label: '候補の説明文の文字数', type: 'int', def: 120, min: 0, max: 600, desc: 'AIに渡す商品説明の冒頭の文字数' },
@@ -281,7 +287,7 @@ function parseQueryString_(s) {
 
 // 商品取得元ごとの検索条件（Node版の PRODUCT_SOURCE_SETTINGS 相当）
 function getProductSourceSettings_(source) {
-  var P = source === 'ichiba' ? 'ICHIBA_' : 'BOOKS_';
+  var P = source === 'ichiba' ? 'ICHIBA_' : source === 'travel' ? 'TRAVEL_' : 'BOOKS_';
   var sorts = getSetting_(P + 'SORTS');
   if (!sorts.length) sorts = splitList_(findSettingDef_(P + 'SORTS').def);
   return {

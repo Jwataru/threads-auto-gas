@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.17.1';
+var TOOL_VERSION = '1.18.0';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -21,6 +21,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 // ※ note は購入者に「更新履歴」シートで見える文。何が変わったかを、購入者の言葉で書く（ファイル名などは「変更:」以降に書く。シートには出ない）
 var CHANGELOG = [
+  { version: '1.18.0', schema: 2, date: '2026-12-15', note: '商品の取得元に「楽天トラベル（travel）」を追加。「設定」の「商品の取得元」を travel にすると、宿泊施設（ホテル・旅館）を商品あり投稿として紹介できます（ホテル名・最安料金・所在地・口コミをもとに、アフィリエイトリンク付きで投稿）。検索テーマ作成のAIも旅行向けのキーワードを作ります。取得元を変えたら「設定を生成」をやり直してください。楽天のAPIアプリでトラベルのスコープが許可されている必要があります。変更: Products.gs / Prompts.gs / Config.gs / Menu.gs / Sheets.gs / Version.gs' },
   { version: '1.17.1', schema: 2, date: '2026-12-12', note: '内部の整理（動作の変更はありません）。変更: Config.gs / Sheets.gs / Main.gs / Menu.gs / Entry.gs / Poster.gs / Version.gs' },
   { version: '1.16.0', schema: 2, date: '2026-12-11', note: '「設定」に「アップデートの前に、スプレッドシートのコピー（バックアップ）を作る」を追加（初期値ON。OFFにするとコピーを作らずアップデート。アップデートのたびに聞かれなくなった）。「更新履歴」タブを「ログ」の次に並べるようにした。変更: Config.gs / Main.gs / Menu.gs / Version.gs' },
   { version: '1.15.0', schema: 2, date: '2026-12-11', note: '商品検索の改善: ①検索しても商品が出なかったテーマ（0件・全件投稿済み・ターゲットに合わない）を、7日間は検索に使わない（毎回同じ外れテーマを検索しない。通信エラーのときは休ませない） ②「親子遊び 室内 2歳」のように語が多くて0件のとき、末尾の語から外して探し直したあと、最後に「いずれかの語を含む（OR）」検索も試す ③検索テーマを作るAIに、大事な語を先頭・年齢などの限定語を最後に並べるよう指示。変更: Products.gs / Prompts.gs / Config.gs / Version.gs' },
