@@ -187,7 +187,7 @@ function menuPostProduct() { menuPost_('実際に投稿：商品あり', testPos
 
 function menuRunNow() {
   menuRun_('抽選で1回投稿', function () {
-    if (!confirm_('抽選で1回投稿', '定期実行と同じ動き（投稿タイプを抽選して実際に投稿・1日の上限に数える）をします。\n実行しますか？', false)) return;
+    if (!confirm_('抽選で1回投稿', '定期実行と同じ動き（投稿タイプを抽選して実際に投稿・今日の実施回数に数える）をします。\n実行しますか？', false)) return;
     toast_('投稿しています…');
     var res = runScheduledPost();
     notify_('抽選で1回投稿', res && res.skipped ? '投稿しませんでした（「ログ」シートに理由があります）' : formatResultMessage_(res));
@@ -384,7 +384,7 @@ function diagnoseLines_() {
   }
   if (sheetsOk) {
     lines.push('・Claudeのモデル: ' + getSetting_('CLAUDE_MODEL') + '（「設定」シートで変更すると、次の投稿から反映されます）');
-    lines.push('・自動投稿: ' + (getSetting_('POST_ENABLED') ? 'オン' : 'オフ') + ' / 今日の実施 ' + countAutoPostsToday_() + '回（上限 ' + getSetting_('DAILY_POST_LIMIT') + '回）');
+    lines.push('・今日の自動投稿: ' + countAutoPostsToday_() + '回実施（投稿する時刻: ' + getSetting_('POST_HOURS') + '）');
     lines.push('・投稿の時間帯への合わせ: ' + (timeAwareEnabled_() ? 'ON（いまは「' + currentTimeSlot_() + '」。朝の寝かしつけ・夜の朝支度のような、合わない内容を避けます）' : 'OFF（「設定」シートの「投稿の時間帯に合わせる」で切り替え）'));
     lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE') + (productAvailable_() ? '' : '（楽天APIが未設定のため、商品あり投稿は抽選から外れています）'));
   }
@@ -471,7 +471,7 @@ function writeGuideSheet_() {
     ['■ 日常の使い方'],
     ['・投稿の頻度・時刻・比率・口調などは「設定」シートで変更（時刻を変えたら「自動投稿設定 → 自動投稿開始」を押し直す）'],
     ['・投稿の記録は「投稿履歴」、動作の記録・エラーは「ログ」シート、アップデートで何が変わったかは「更新履歴」シート'],
-    ['・投稿を一時停止したいときは「設定」シートの「自動投稿をオンにする」を外す'],
+    ['・投稿を止めたいときはメニュー「自動投稿設定 → 自動投稿停止」、再開は「自動投稿開始」'],
     ['・履歴の行を無かったことにしたいときは、「ステータス」を「取消」に書き換える（重複防止の対象から外れます）'],
     ['・今の状態（トリガー・今日の投稿回数・次のオチの出やすさ）は「' + SHEET.status + '」シート。投稿や設定の操作のあとに自動で更新されます'],
     [''],

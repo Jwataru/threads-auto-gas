@@ -659,7 +659,7 @@ function syncSettingsRows_() {
   var removeRows = [];
   var keptCustom = [];
   // 取り下げた項目（v1.17.0 で追加した「インサイト祭り」関連）が残っていれば消す
-  ['WEIGHT_INSIGHT', 'INSIGHT_TOPIC_TAG'].forEach(function (k) { if (existing[k]) removeRows.push(existing[k]._row); });
+  ['WEIGHT_INSIGHT', 'INSIGHT_TOPIC_TAG', 'POST_ENABLED', 'DAILY_POST_LIMIT'].forEach(function (k) { if (existing[k]) removeRows.push(existing[k]._row); });
   SETTING_DEFS.forEach(function (def) {
     var row = existing[def.key];
     if (!isSettingVisible_(def.key)) {

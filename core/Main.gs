@@ -104,16 +104,6 @@ function runScheduledPost(forceMode) {
   return runEntry_('定期実行', { notifyEmail: true }, function () {
     autoMigrateIfNeeded_();
     resetSettingsCache_();
-    if (!getSetting_('POST_ENABLED')) {
-      logInfo_('「自動投稿をオンにする」がオフのため、投稿しませんでした');
-      return { skipped: true };
-    }
-    var limit = getSetting_('DAILY_POST_LIMIT');
-    var done = countAutoPostsToday_();
-    if (done >= limit) {
-      logInfo_('今日の自動投稿は上限（' + limit + '回）に達しているため、投稿しませんでした（実施済み ' + done + '回）');
-      return { skipped: true };
-    }
     var mode = forced || chooseMode_();
     logInfo_('今回の投稿タイプ: ' + MODE_LABELS[mode] + (forced ? '（固定指定）' : '（抽選）') + ' / ツール v' + TOOL_VERSION);
     var res = runMode_(mode, { runBy: '自動' });
@@ -335,6 +325,7 @@ function statusOnEdit(e) {
 function setupTriggers() {
   return runEntry_('トリガー設定', {}, function () {
     var times = parsePostHours_(getSetting_('POST_HOURS'));
+    // 既存の本ツールのトリガーを（重複していても）すべて消してから作り直すので、常に1セットだけになる
     ownTriggers_().forEach(function (t) { ScriptApp.deleteTrigger(t); });
     var lines = [];
     times.forEach(function (t) {

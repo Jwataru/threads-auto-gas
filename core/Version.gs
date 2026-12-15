@@ -11,7 +11,7 @@
  */
 
 var TOOL_NAME = 'Threads×楽天アフィリエイト 自動投稿ツール';
-var TOOL_VERSION = '1.18.1';
+var TOOL_VERSION = '1.19.0';
 var SCHEMA_VERSION = 2;
 
 // この本体が必要とする Loader.gs の最小バージョン（Loader.gs の LOADER_VERSION と比べる。
@@ -21,6 +21,7 @@ var REQUIRED_LOADER_VERSION = '1.0.0';
 // 更新履歴（新しいものを先頭に追加）。メニュー「バージョン表示」に最新数件が出る
 // ※ note は購入者に「更新履歴」シートで見える文。何が変わったかを、購入者の言葉で書く（ファイル名などは「変更:」以降に書く。シートには出ない）
 var CHANGELOG = [
+  { version: '1.19.0', schema: 2, date: '2026-12-15', note: '「設定」の「自動投稿をオンにする」「1日の投稿上限」を削除しました。自動投稿の開始・停止はメニューの「自動投稿開始／自動投稿停止」だけで行い、1日の投稿回数は「投稿する時刻」の数で決まります。「自動投稿開始」を押すたびに古いトリガーをすべて消して作り直すので、常に1セットだけが動きます。変更: Config.gs / Main.gs / Menu.gs / Sheets.gs / Version.gs' },
   { version: '1.18.1', schema: 2, date: '2026-12-15', note: '「プロフィール例」タブを削除しました（ジャンル別の例は、別ファイルの「プロフィール例10選」で配布します）。「商品の取得元」の説明文を整理。変更: Sheets.gs / Config.gs / Menu.gs / Version.gs' },
   { version: '1.18.0', schema: 2, date: '2026-12-15', note: '商品の取得元に「楽天トラベル（travel）」を追加。「設定」の「商品の取得元」を travel にすると、宿泊施設（ホテル・旅館）を商品あり投稿として紹介できます（ホテル名・最安料金・所在地・口コミをもとに、アフィリエイトリンク付きで投稿）。検索テーマ作成のAIも旅行向けのキーワードを作ります。取得元を変えたら「設定を生成」をやり直してください。楽天のAPIアプリでトラベルのスコープが許可されている必要があります。変更: Products.gs / Prompts.gs / Config.gs / Menu.gs / Sheets.gs / Version.gs' },
   { version: '1.17.1', schema: 2, date: '2026-12-12', note: '内部の整理（動作の変更はありません）。変更: Config.gs / Sheets.gs / Main.gs / Menu.gs / Entry.gs / Poster.gs / Version.gs' },

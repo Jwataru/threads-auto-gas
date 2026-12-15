@@ -99,10 +99,10 @@ for (const order of ['normal', 'reverse']) {
   });
   t('setupSheets idempotent + keeps buyer edits', () => {
     const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 5).getValues();
-    const row = vals.findIndex(r => r[4] === 'DAILY_POST_LIMIT'); assert(row > 0);
+    const row = vals.findIndex(r => r[4] === 'WEIGHT_QUESTION'); assert(row > 0);
     sh.getRange(row + 1, 3).setValue(7);
     run('setupSheets()');
-    assert.strictEqual(Number(run("getSetting_('DAILY_POST_LIMIT')")), 7);
+    assert.strictEqual(Number(run("getSetting_('WEIGHT_QUESTION')")), 7);
   });
   if (order === 'normal') {
     t('refreshSettings generates themes/examples', () => {
@@ -137,13 +137,6 @@ for (const order of ['normal', 'reverse']) {
       const ki = hdr.indexOf('商品キー'); const keys = h.map(r => r[ki]).filter(Boolean);
       assert.strictEqual(new Set(keys).size, keys.length, 'duplicate product keys: ' + keys);
     });
-    t('runScheduledPost respects daily limit (auto only)', () => {
-      setSetting('DAILY_POST_LIMIT', 2);
-      for (let i = 0; i < 6; i++) run('runScheduledPost()');
-      const hdr = env.sheetValues('投稿履歴')[0]; const ri = hdr.indexOf('実行元');
-      const autos = env.sheetValues('投稿履歴').slice(1).filter(r => r[ri] === '自動').length;
-      assert.strictEqual(autos, 2, 'auto posts ' + autos);
-    });
     t('trigger handler event arg is ignored', () => { run('runScheduledPost({triggerUid:"1"})'); });
     t('setupTriggers / removeTriggers', () => { run('setupTriggers()'); assert(env.triggers.length >= 1); run('setupTriggers()'); const n = env.triggers.filter(x => x.fn === 'runScheduledPost').length; assert.strictEqual(n, 3); run('removeTriggers()'); assert(env.triggers.every(x => x.fn === 'menuSlot1'), 'only the status edit trigger remains'); });
     t('migration preserves data and adds missing columns/rows', () => {
@@ -153,7 +146,7 @@ for (const order of ['normal', 'reverse']) {
       env.sheets['設定'].grid.splice(idx, 1);
       const rep = run('runMigration({backup:false})');
       assert(rep && rep.report, JSON.stringify(rep));
-      assert.strictEqual(Number(run("getSetting_('DAILY_POST_LIMIT')")), 2, 'buyer value must survive');
+      assert.strictEqual(Number(run("getSetting_('WEIGHT_QUESTION')")), 7, 'buyer value must survive');
       assert.strictEqual(Number(run("getSetting_('COOLDOWN_DAYS')")), 30);
       const before = env.sheetValues('投稿履歴').length; run('runMigration({backup:false})'); assert.strictEqual(env.sheetValues('投稿履歴').length, before);
     });
@@ -989,7 +982,7 @@ console.log('== loader');
     run('setupSheets()');
     const keys = () => env.sheetValues('設定').slice(1).map(r => r[4]).filter(Boolean);
     const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
-    assert.strictEqual(VIS.length, 20);
+    assert.strictEqual(VIS.length, 18);
     assert.deepStrictEqual(keys().slice().sort(), VIS.slice().sort(), 'new sheet shows exactly the visible items');
     // 隠れた項目も、既定値で動く
     assert.strictEqual(run("getSetting_('POST_TARGET_MIN')"), 80); assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 30); assert.strictEqual(run("getSetting_('ENDING_ENABLED')"), true);
@@ -1007,7 +1000,7 @@ console.log('== loader');
     const rep2 = run('runMigration({}).report.join("\\n")');
     assert(!/シートから外しました/.test(rep2), 'second run is a no-op: ' + rep2);
     // 見える項目の値は触らない
-    assert.strictEqual(run("getSetting_('DAILY_POST_LIMIT')"), 3);
+    assert.strictEqual(run("getSetting_('WEIGHT_QUESTION')"), 2);
   });
 
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
@@ -1043,7 +1036,7 @@ console.log('== loader');
     L.run('menuSetupTriggers()');
     assert(/✔ 自動投稿のトリガー（[1-9]/.test(st()), 'after trigger setup');
     L.run('testPostEmpathy()');
-    assert(/今日の実施 [0-9]回/.test(st()), 'status line present after a post');
+    assert(/今日の自動投稿: [0-9]回実施/.test(st()), 'status line present after a post');
     L.run('menuRemoveTriggers()');
     assert(/自動投稿のトリガー（0件）/.test(st()), 'after removal');
   });

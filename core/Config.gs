@@ -89,7 +89,7 @@ var INTERNAL = {
 //   （過去に値を変えた行は、動作が変わらないようシートに残す）
 var SETTING_VISIBLE_KEYS = [
   'PROFILE_TEXT', 'PROFILE_SUPPLEMENT',
-  'POST_ENABLED', 'POST_HOURS', 'DAILY_POST_LIMIT', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT',
+  'POST_HOURS', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT',
   'PRODUCT_SOURCE', 'ENFORCE_CASUAL_TONE', 'CLAIM_OWN_EXPERIENCE', 'AFFILIATE_DISCLOSURE',
   'TIME_AWARE_POSTING', 'AUTO_APPEND_ENABLED', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT',
   'ERROR_NOTIFY_EMAIL', 'REFRESH_TOKEN_WEEKLY', 'BACKUP_ON_UPDATE', 'CLAUDE_MODEL',
@@ -113,9 +113,7 @@ var SETTING_DEFS = [
   },
 
   // ---------------- 基本: 運用 ----------------
-  { key: 'POST_ENABLED', section: 'basic', label: '自動投稿をオンにする', type: 'bool', def: true, desc: 'FALSE にすると、トリガーが動いても投稿しません（一時停止用。テスト投稿はできます）' },
-  { key: 'POST_HOURS', section: 'basic', label: '投稿する時刻', type: 'list', def: '8:00,12:30,18:30', desc: 'カンマ区切り（例: 8:00,12:30,18:30）。変更したらメニュー「自動投稿設定 → 自動投稿開始」を押し直す。Googleの仕様で実際の実行は前後15分ほどずれます' },
-  { key: 'DAILY_POST_LIMIT', section: 'basic', label: '1日の投稿上限（回）', type: 'int', def: 3, min: 1, max: 24, desc: '自動投稿が1日にこの回数に達したら、それ以上は投稿しません（トリガーの重複実行対策）。テスト投稿は数えません' },
+  { key: 'POST_HOURS', section: 'basic', label: '投稿する時刻', type: 'list', def: '8:00,12:30,18:30', desc: 'カンマ区切り（例: 8:00,12:30,18:30）。1日の投稿回数は、ここに書いた時刻の数で決まります。変更したらメニュー「自動投稿設定 → 自動投稿開始」を押し直す（自動投稿の開始・停止もそのメニューで行います）。Googleの仕様で実際の実行は前後15分ほどずれます' },
   { key: 'WEIGHT_EMPATHY', section: 'basic', label: '投稿比率：共感つぶやき', type: 'float', def: 3, min: 0, max: 1000, desc: '共感（リンクなし）の重み。比率は「3:2:1」のように重みの合計に対する割合。0にするとその種類は投稿しません' },
   { key: 'WEIGHT_QUESTION', section: 'basic', label: '投稿比率：問いかけ', type: 'float', def: 2, min: 0, max: 1000, desc: '問いかけ（リンクなし・返信を促す）の重み' },
   { key: 'WEIGHT_PRODUCT', section: 'basic', label: '投稿比率：商品あり', type: 'float', def: 1, min: 0, max: 1000, desc: '商品紹介（親投稿＋アフィリエイトリンクの子投稿）の重み' },
