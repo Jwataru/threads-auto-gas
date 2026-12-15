@@ -700,6 +700,9 @@ function syncSettingsRows_() {
   // 入力規則・書式を全行に適用（行ごとに型が違うため）
   var t2 = readTable_(name);
   var valCol = col['値'] + 1;
+  // 先に「値」列の入力規則（プルダウン・チェックボックス）を全部消す。別の行から残ったものが出ないように、あとで行ごとに付け直す
+  var valRange = sheet.getRange(2, valCol, Math.max(1, sheet.getLastRow() - 1), 1);
+  if (typeof valRange.clearDataValidations === 'function') valRange.clearDataValidations();
   t2.rows.forEach(function (r) {
     var def = findSettingDef_(trimStr_(r['キー']));
     if (!def) return;
@@ -715,10 +718,10 @@ function syncSettingsRows_() {
     } else if (def.options) {
       cell.setNumberFormat('@').setDataValidation(listRule_(def.options));
     } else if (def.type === 'int' || def.type === 'float') {
-      cell.setNumberFormat('General').setDataValidation(null); // 別の行から残ったプルダウン・チェックボックスを消す
+      cell.setNumberFormat('General')
       if (typeof r['値'] === 'string') { var pn = parseSettingValue_(def, r['値']); if (pn.ok) cell.setValue(pn.value); }
     } else {
-      cell.setNumberFormat('@').setDataValidation(null);
+      cell.setNumberFormat('@');
     }
     cell.setBackground('#fff8e1').setVerticalAlignment('top').setWrap(true);
     sheet.setRowHeight(r._row, def.type === 'text' ? 110 : 40);
