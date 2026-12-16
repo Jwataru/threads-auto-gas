@@ -17,9 +17,9 @@ const fakeByTool = {
     if (props.personaSummary) {
       o.personaSummary = persona();
       const ex = (n) => ({ scene: '朝の支度' + uniq(), pattern: n, text: '今日もバタバタだったけど、ちょっと休めた☺️' + uniq() });
-      o.productExamples = [{ scene: '寝る前の時間', stance: 'considering', pattern: 'A', parentText: '最近ゆっくり読む時間がなくてちょっと焦る…☺️', replyText: 'こういう本から始めたら続けられるかなと気になってる' }, { scene: '休日', stance: 'considering', pattern: 'B', parentText: '休日の朝に少し早起きできた！気分がいい☺️', replyText: 'ゆっくり楽しめる一冊を探してる' }];
-      o.empathyExamples = [ex('A'), ex('B')];
-      o.questionExamples = [{ scene: '夜', pattern: 'A', text: '最近寝る前の時間がなかなか取れないんだよね☺️\nみなさんは何時ごろ寝てますか？' }, { scene: '朝', pattern: 'B', text: '朝のルーティンを見直したいなと思ってる☺️\nみなさんの朝の工夫、教えてほしいです🙏' }];
+      o.productExamples = [0, 1, 2, 3, 4].map(i => ({ scene: '寝る前の時間' + i, stance: 'considering', pattern: '型' + i + '：悩み → 前向きな着地', parentText: '最近ゆっくり読む時間がなくてちょっと焦る…☺️' + i, replyText: 'こういう本から始めたら続けられるかなと気になってる' + i }));
+      o.empathyExamples = [0, 1, 2, 3, 4].map(i => ex('型' + i + '：悩み → 救い'));
+      o.questionExamples = [0, 1, 2, 3, 4].map(i => ({ scene: '夜' + i, pattern: '型' + i + '：2択の質問', text: '最近寝る前の時間がなかなか取れないんだよね☺️' + i + '\nみなさんは何時ごろ寝てますか？' }));
     }
     if (props.searchQueries) {
       o.searchQueries = Array.from({ length: 12 }, (_, i) => ({ label: '検索' + i, keyword: '絵本 ' + ['寝る前', '読み聞かせ', '3歳', '2歳', '動物', '乗り物', '食べ物', '色', '数', '季節', '友だち', 'おやすみ'][i] }));
@@ -554,7 +554,7 @@ console.log('== loader');
     const before = info.map(x => x.n);
     assert(run('refreshSettings({confirm:false, fresh:true})').saved);
     info = rowsInfo();
-    assert.strictEqual(info[0].blank, 0, 'no phantom rows after regeneration'); assert.strictEqual(info[1].blank, 0); assert.strictEqual(info[1].n, 6);
+    assert.strictEqual(info[0].blank, 0, 'no phantom rows after regeneration'); assert.strictEqual(info[1].blank, 0); assert.strictEqual(info[1].n, 15);
     assert.strictEqual(info[0].first, 2); assert.strictEqual(info[0].last, 1 + info[0].n, 'still contiguous after regeneration');
     assert(info[0].n <= before[0] + 5 && info[0].n >= before[0] - 5, 'no phantom rows accumulate: ' + before[0] + ' -> ' + info[0].n);
     assert.strictEqual(run('appendObjects_(SHEET.themes, [{ \'有効\': true, \'種別\': \'共感\', \'テーマ／ラベル\': \'追記テスト\' }]); lastDataRow_(getSheet_(SHEET.themes))'), 2 + info[0].n);
@@ -625,14 +625,14 @@ console.log('== loader');
     assert.strictEqual(rowsOf().length, 0, 'no seeded rows / definition table at setup');
     assert(run('refreshSettings({confirm:false})').saved);
     let s = rowsOf();
-    assert.deepStrictEqual(s.map(x => x[0]), ['商品', '商品', '共感', '共感', '問いかけ', '問いかけ']);
+    assert.deepStrictEqual(s.map(x => x[0]), [].concat(Array(5).fill('商品'), Array(5).fill('共感'), Array(5).fill('問いかけ')));
     assert(s.every(x => x[1] && x[2] === '初期生成' && x[3]), 'every generated example has a feature: ' + JSON.stringify(s));
     const ex = JSON.parse(run('JSON.stringify(loadExamples_())'));
-    assert.strictEqual(ex.product.length, 2); assert.strictEqual(ex.empathy.length, 2); assert.strictEqual(ex.question.length, 2);
+    assert.strictEqual(ex.product.length, 5); assert.strictEqual(ex.empathy.length, 5); assert.strictEqual(ex.question.length, 5);
     assert(ex.product.every(e => e.pattern) && ex.empathy.every(e => e.pattern));
     // 自分の例文を行として足す（特徴は空欄でもOK）→ 使われる
-    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(8, 1, 1, 4).setValues([['共感', 'メモ', '自分の共感例文です☺️', '']]); })()");
-    assert.strictEqual(JSON.parse(run('JSON.stringify(loadExamples_())')).empathy.length, 3);
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(17, 1, 1, 4).setValues([['共感', 'メモ', '自分の共感例文です☺️', '']]); })()");
+    assert.strictEqual(JSON.parse(run('JSON.stringify(loadExamples_())')).empathy.length, 6);
     // プロンプト: 例文の「型」から選ばせる。設定生成では、各例に pattern（特徴）を書かせる
     const pl = run("patternPromptLines_('empathy', 'テーマ')");
     assert(/それぞれ違う「型」/.test(pl) && /pattern の文言をそのまま/.test(pl), pl);
@@ -646,9 +646,9 @@ console.log('== loader');
     // 再生成: AIの行は入れ替わり、手で足した行は残る
     assert(run('refreshSettings({confirm:false, fresh:true})').saved);
     s = rowsOf();
-    assert.strictEqual(s.length, 7);
+    assert.strictEqual(s.length, 16);
     assert(s.some(x => /自分の共感例文/.test(x[3]) && x[0] === '共感'), 'manual example kept');
-    assert.deepStrictEqual(s.map(x => x[0]), ['商品', '商品', '共感', '共感', '共感', '問いかけ', '問いかけ'], 'grouped by kind');
+    assert.deepStrictEqual(s.map(x => x[0]), [].concat(Array(5).fill('商品'), Array(6).fill('共感'), Array(5).fill('問いかけ')), 'grouped by kind');
     assert(!(env.loggerLines || []).some(l => /色分けに失敗|並べ替えに失敗/.test(l)), 'styling code runs without errors: ' + (env.loggerLines || []).join(' / '));
     // 旧版: 「有効」列＋パターンの記号＋スタンス・各種別1件だけ・無効の行もある → アップデートで列が消え、「パターン（特徴）」に変換される
     const L = fresh('normal'); L.run('setupSheets()');
@@ -1067,7 +1067,7 @@ console.log('== loader');
     const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');
     // 「はじめに」は説明だけ（状態の行は置かない）
     const guide = text('はじめに');
-    assert(/「例文」シートの使い方/.test(guide) && /パターン/.test(guide) && /お手本/.test(guide) && /体験の書き方/.test(guide) && /上から4件/.test(guide), 'guide explains examples');
+    assert(/「例文」シートの使い方/.test(guide) && /パターン/.test(guide) && /お手本/.test(guide) && /体験の書き方/.test(guide) && /上から5件/.test(guide), 'guide explains examples');
     assert(/「テーマ管理」シートの使い方/.test(guide));
     assert(!/■ 現在の状態/.test(guide) && !/自動投稿のトリガー（/.test(guide), 'status is not in the guide');
     // 「現在の状況」は操作のあとに自動で更新される

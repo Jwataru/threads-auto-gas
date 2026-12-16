@@ -63,15 +63,15 @@ var INTERNAL = {
   CLAUDE_MAX_TOKENS_EMPATHY: 600,
   CLAUDE_MAX_TOKENS_QUESTION: 600,
   CLAUDE_MAX_TOKENS_RELEVANCE: 300,
-  CLAUDE_MAX_TOKENS_SETTINGS_PERSONA: 3000, // 設定生成（ペルソナ＋例文）
+  CLAUDE_MAX_TOKENS_SETTINGS_PERSONA: 7000, // 設定生成（ペルソナ＋例文）
   CLAUDE_MAX_TOKENS_SETTINGS_THEMES: 3500, // 設定生成（テーマ）
   CLAUDE_MAX_TOKENS_APPEND: 1500,
   SETTINGS_MAX_ATTEMPTS: 3, // 設定生成の最大試行回数（最初の1回＋やり直し2回）
   APPEND_MAX_ATTEMPTS: 2,
   UNUSED_THEMES_THRESHOLD: 5, // 自動追加のトリガー: 直近で未使用のテーマがこの件数以下になった種類を追加する（固定）
   APPEND_BATCH_COUNT: 5, // 1回の追加生成件数（種類ごと・固定）
-  EXAMPLES_PER_KIND: 2, // 設定生成で作る例文の数（種別ごと）。それぞれ違う型にする
-  MAX_EXAMPLES_IN_PROMPT: 4, // プロンプトに載せる例文の最大数（種別ごと。手入力の例文が多くてもここまで）
+  EXAMPLES_PER_KIND: 5, // 設定生成で作る例文の数（種別ごと）。それぞれ違う型にする
+  MAX_EXAMPLES_IN_PROMPT: 5, // プロンプトに載せる例文の最大数（種別ごと。手入力の例文が多くてもここまで）
   PRODUCT_CAPTION_MAX_CHARS: 600,
 
   HISTORY_READ_ROWS: 1000, // 履歴シートは末尾からこの行数だけ読む（シートが肥大化しても遅くならない）
