@@ -70,7 +70,7 @@ var INTERNAL = {
   APPEND_MAX_ATTEMPTS: 2,
   UNUSED_THEMES_THRESHOLD: 5, // 自動追加のトリガー: 直近で未使用のテーマがこの件数以下になった種類を追加する（固定）
   APPEND_BATCH_COUNT: 5, // 1回の追加生成件数（種類ごと・固定）
-  EXAMPLES_PER_KIND: 2, // （互換用。生成数は「例文」シートのパターン設定の数で決まる）
+  EXAMPLES_PER_KIND: 2, // 設定生成で作る例文の数（種別ごと）。それぞれ違う型にする
   MAX_EXAMPLES_IN_PROMPT: 4, // プロンプトに載せる例文の最大数（種別ごと。手入力の例文が多くてもここまで）
   PRODUCT_CAPTION_MAX_CHARS: 600,
 

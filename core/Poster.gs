@@ -81,11 +81,16 @@ function validateQuestion_(text) {
   return { hard: hard, soft: soft };
 }
 
+// 投稿に使った「型の特徴」（AIが例文のパターン（特徴）から選んで書く短い文）。履歴に記録するだけなので、長さだけそろえる
+function normalizePatternText_(v) {
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+}
+
 function normalizeSingle_(obj) {
   if (!obj || typeof obj.text !== 'string') throw new Error('text が文字列で含まれていません');
   return {
     scene: typeof obj.scene === 'string' ? obj.scene.trim() : '',
-    pattern: ['A', 'B', 'C', 'D'].indexOf(obj.pattern) !== -1 ? obj.pattern : '',
+    pattern: normalizePatternText_(obj.pattern),
     text: unescapeNewlines_(obj.text),
   };
 }
@@ -277,7 +282,7 @@ function normalizeCopy_(obj) {
   return {
     scene: typeof obj.scene === 'string' ? obj.scene.trim() : '',
     stance: obj.stance === 'experience' || obj.stance === 'considering' ? obj.stance : '',
-    pattern: ['A', 'B', 'C', 'D'].indexOf(obj.pattern) !== -1 ? obj.pattern : '',
+    pattern: normalizePatternText_(obj.pattern),
     parentText: unescapeNewlines_(obj.parentText),
     replyText: unescapeNewlines_(obj.replyText),
   };

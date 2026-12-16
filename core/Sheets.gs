@@ -43,13 +43,13 @@ function getSheetSchemas_() {
     dateCols: ['最終使用', '追加日'],
   };
   schemas[S.examples] = {
-    headers: ['種別', 'シーン', 'パターン', '本文（親投稿・つぶやき）', '子投稿（商品のみ）', '追加元'],
-    widths: [80, 220, 70, 520, 360, 90],
-    textCols: ['シーン', '本文（親投稿・つぶやき）', '子投稿（商品のみ）'],
+    headers: ['種別', 'シーン', '本文（親投稿・つぶやき）', 'パターン（特徴）', '子投稿（商品のみ）', '追加元'],
+    widths: [80, 220, 520, 260, 360, 90],
+    textCols: ['シーン', '本文（親投稿・つぶやき）', 'パターン（特徴）', '子投稿（商品のみ）'],
   };
   schemas[S.history] = {
     headers: ['投稿日時', '種別', 'テーマ／検索', '本文（親投稿）', '子投稿', '商品名', '商品キー', '補助キー', 'アフィリエイトURL', '価格', '取得元', '親投稿ID', '子投稿ID', 'ステータス', '実行元', 'シーン', 'パターン', '検索条件', '選出理由', '文面生成元', 'モデル', '備考', 'オチの型', 'オチ型の由来', 'ツールver'],
-    widths: [150, 70, 200, 420, 300, 240, 130, 130, 260, 70, 70, 160, 160, 130, 70, 200, 60, 260, 220, 80, 130, 200, 170, 90, 80],
+    widths: [150, 70, 200, 420, 300, 240, 130, 130, 260, 70, 70, 160, 160, 130, 70, 200, 200, 260, 220, 80, 130, 200, 170, 90, 80],
     textCols: ['本文（親投稿）', '子投稿', '商品キー', '補助キー', '親投稿ID', '子投稿ID', 'テーマ／検索', '商品名', 'シーン', '検索条件', '選出理由', '備考', 'オチの型', 'オチ型の由来', 'ツールver'],
     dateCols: ['投稿日時'],
   };
@@ -241,156 +241,101 @@ function rewriteTable_(name, objs) {
 }
 
 // ---------------------------------------------------------------------
-// 「例文」シートの枠（商品・共感・問いかけ × 各4枠）と、その下の「パターンの設定」
-//   上から: 商品 A〜D → 共感 A〜D → 問いかけ A〜D の12枠。種別ごとに【上から4件まで】が使われる
-//   その下に「■ パターンの設定」の目印行があり、種別ごとに A〜D の意味を自由に書ける（AIはそれに沿って書き分ける）
+// 「例文」シート: 商品 → 共感 → 問いかけ の順に、種別ごとにまとめて並べる（種別ごとに【上から4件まで】がAIに渡される）
+//   各行の「パターン（特徴）」に、その例文の意図・型を書く（AIはそれを見て、書き分ける）
 // ---------------------------------------------------------------------
 var EXAMPLE_KIND_ORDER = ['product', 'empathy', 'question'];
 var EXAMPLE_KIND_BG = { product: '#fff8e1', empathy: '#fce4ec', question: '#e8f0fe' };
-var PATTERN_LETTERS = ['A', 'B', 'C', 'D'];
-var PATTERN_MARKER = '■ パターンの設定（種別ごとに A〜D の意味を自由に書けます。空欄のパターンは使われません）';
-var PATTERN_DEFAULTS = {
-  product: {
-    A: '悩み・課題 → 前向きな着地（ターゲットのあるある悩みから入り、後半で前向きに着地する）',
-    B: '前向きな出来事・気づき（日常のちょっといい瞬間・小さな達成・うれしい発見）'
-  },
-  empathy: {
-    A: '悩み・あるある → ちょっとした救い（あるあるの悩みから入り、後半で前向きに着地する）',
-    B: '前向きな出来事・小さな喜びや気づき（日常のちょっといい瞬間・小さな達成・うれしい発見）'
-  },
-  question: {
-    A: '「A派？B派？」など一言で答えられる質問（例：「どちらですか？」「何回くらいですか？」）',
-    B: '「どうしてますか？」とやり方・工夫を聞く質問（例：「何かいい方法ありますか？」「教えてほしいです🙏」）'
-  }
+var EXAMPLE_PATTERN_HEADER = 'パターン（特徴）';
+var EXAMPLE_BODY_HEADER = '本文（親投稿・つぶやき）';
+
+// 設定生成のとき、AIに「こんな型の例文を作って」と渡す参考（例文の「パターン（特徴）」に入る文の見本）
+var PATTERN_TYPE_HINTS = {
+  product: [
+    '悩み・課題 → 前向きな着地（ターゲットのあるある悩みから入り、後半で前向きに着地する）',
+    '前向きな出来事・気づき（日常のちょっといい瞬間・小さな達成・うれしい発見）'
+  ],
+  empathy: [
+    '悩み・あるある → ちょっとした救い（あるあるの悩みから入り、後半で前向きに着地する）',
+    '前向きな出来事・小さな喜びや気づき（日常のちょっといい瞬間・小さな達成・うれしい発見）'
+  ],
+  question: [
+    '「A派？B派？」など一言で答えられる質問（例：「どちらですか？」「何回くらいですか？」）',
+    '「どうしてますか？」とやり方・工夫を聞く質問（例：「何かいい方法ありますか？」「教えてほしいです🙏」）'
+  ]
+};
+// v1.24.0 より前の「パターンの設定」の初期値（旧シートを新しい形に変換するときだけ使う）
+var LEGACY_PATTERN_DEFAULTS = {
+  product: { A: PATTERN_TYPE_HINTS.product[0], B: PATTERN_TYPE_HINTS.product[1] },
+  empathy: { A: PATTERN_TYPE_HINTS.empathy[0], B: PATTERN_TYPE_HINTS.empathy[1] },
+  question: { A: PATTERN_TYPE_HINTS.question[0], B: PATTERN_TYPE_HINTS.question[1] }
 };
 
-// 「例文」シートを、例文の行（目印より上）とパターン定義の行（目印より下）に分けて読む
+// 「例文」シートの行を読む（{ sheet, headers, examples:[行オブジェクト] }）
 function readExampleRows_() {
   var t = readTable_(SHEET.examples);
-  var out = { sheet: t.sheet, headers: t.headers, examples: [], defRows: [], hasMarker: false };
-  if (!t.sheet) return out;
-  var markerRow = 0;
-  t.rows.forEach(function (r) { if (!markerRow && str_(r['種別']).indexOf('■') === 0) markerRow = r._row; });
-  out.hasMarker = !!markerRow;
-  t.rows.forEach(function (r) {
-    if (!markerRow || r._row < markerRow) out.examples.push(r);
-    else if (r._row > markerRow) out.defRows.push(r);
-  });
-  return out;
+  return { sheet: t.sheet, headers: t.headers, examples: t.rows };
 }
 
-// パターン定義: { product:{A:'…',B:'…'}, empathy:{…}, question:{…} }（空のパターンは含まない）
-//   シートに定義が無い（目印が無い・その種別が全部空）ときは、初期値を使う
-function loadPatternDefs_() {
-  var ex = readExampleRows_();
-  var defs = { product: {}, empathy: {}, question: {} };
-  if (ex.hasMarker) {
-    ex.defRows.forEach(function (r) {
-      var k = labelToKey_(EXAMPLE_KIND_LABELS, r['種別']);
-      var p = trimStr_(r['パターン']).toUpperCase();
-      var d = trimStr_(r['本文（親投稿・つぶやき）']);
-      if (k && PATTERN_LETTERS.indexOf(p) !== -1 && d) defs[k][p] = d;
-    });
-  }
-  EXAMPLE_KIND_ORDER.forEach(function (k) {
-    if (!Object.keys(defs[k]).length) {
-      Object.keys(PATTERN_DEFAULTS[k]).forEach(function (p) { defs[k][p] = PATTERN_DEFAULTS[k][p]; });
-    }
-  });
-  return defs;
-}
-
-// 例文オブジェクトと定義から、シートに書く行の並びを作る
-//   戻り値: { rows:[obj], spans:[{kind,start,size}], markerIdx, defHeaderIdx, defSpans:[{kind,start,size}] }（start は2行目を0とする位置）
-function planExampleLayout_(objs, defs) {
-  var perSlot = INTERNAL.MAX_EXAMPLES_IN_PROMPT;
-  var bodyKey = '本文（親投稿・つぶやき）';
+// 例文オブジェクトを、種別ごと（商品 → 共感 → 問いかけ）にまとめた並びにする
+//   戻り値: { rows:[obj], spans:[{kind,start,size}] }（start は2行目を0とする位置）
+function planExampleLayout_(objs) {
   var groups = { product: [], empathy: [], question: [] };
   var others = [];
   objs.forEach(function (o) {
-    if (!str_(o[bodyKey]).trim()) return;
+    if (!str_(o[EXAMPLE_BODY_HEADER]).trim()) return;
     var k = labelToKey_(EXAMPLE_KIND_LABELS, o['種別']);
     if (k) groups[k].push(o); else others.push(o);
   });
   var rows = [];
   var spans = [];
   EXAMPLE_KIND_ORDER.forEach(function (k) {
-    var slots = [null, null, null, null];
-    var rest = [];
-    groups[k].forEach(function (o) {
-      var i = PATTERN_LETTERS.indexOf(trimStr_(o['パターン']).toUpperCase());
-      if (i !== -1 && i < perSlot && !slots[i]) slots[i] = o; else rest.push(o);
-    });
-    rest = rest.filter(function (o) {
-      for (var i = 0; i < perSlot; i++) if (!slots[i]) { slots[i] = o; return false; }
-      return true;
-    });
     var start = rows.length;
-    slots.forEach(function (o, i) {
-      if (o) {
-        var c = {}; Object.keys(o).forEach(function (h) { c[h] = o[h]; });
-        c['種別'] = EXAMPLE_KIND_LABELS[k];
-        if (!trimStr_(c['パターン'])) c['パターン'] = PATTERN_LETTERS[i];
-        rows.push(c);
-      } else rows.push({ '種別': EXAMPLE_KIND_LABELS[k], 'パターン': PATTERN_LETTERS[i] });
+    groups[k].forEach(function (o) {
+      var c = {}; Object.keys(o).forEach(function (h) { c[h] = o[h]; });
+      c['種別'] = EXAMPLE_KIND_LABELS[k];
+      rows.push(c);
     });
-    rest.forEach(function (o) { rows.push(o); });
     spans.push({ kind: k, start: start, size: rows.length - start });
   });
   others.forEach(function (o) { rows.push(o); });
-  rows.push({});
-  var markerIdx = rows.length;
-  var m = {}; m['種別'] = PATTERN_MARKER; rows.push(m);
-  var defHeaderIdx = rows.length;
-  var h = {}; h['種別'] = '種別'; h['パターン'] = 'パターン'; h[bodyKey] = '内容（AIにこの意味で書き分けさせます）'; rows.push(h);
-  var defSpans = [];
-  EXAMPLE_KIND_ORDER.forEach(function (k) {
-    var start = rows.length;
-    PATTERN_LETTERS.forEach(function (p) {
-      var r = {}; r['種別'] = EXAMPLE_KIND_LABELS[k]; r['パターン'] = p; r[bodyKey] = (defs[k] && defs[k][p]) || '';
-      rows.push(r);
-    });
-    defSpans.push({ kind: k, start: start, size: PATTERN_LETTERS.length });
-  });
-  return { rows: rows, spans: spans, markerIdx: markerIdx, defHeaderIdx: defHeaderIdx, defSpans: defSpans };
+  return { rows: rows, spans: spans };
 }
 
-// 例文のオブジェクト配列（本文のある行だけ）を、12枠＋パターン設定の並びで書き込む。パターン定義は今のシートの内容を保つ
-function writeExampleSlots_(objs, defsOpt) {
+// 例文のオブジェクト配列（本文のある行だけ）を、種別ごとにまとめて書き込む
+function writeExampleSlots_(objs) {
   var name = SHEET.examples;
   var sheet = getSheet_(name);
   if (!sheet) throw new Error('シート「' + name + '」がありません');
-  var defs = defsOpt || loadPatternDefs_();
   var schema = getSheetSchemas_()[name];
   var lastCol = sheet.getLastColumn();
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(trimStr_);
-  var plan = planExampleLayout_(objs, defs);
+  var plan = planExampleLayout_(objs);
   var arr = plan.rows.map(function (o) {
     return headers.map(function (h) { return h && o[h] !== undefined && o[h] !== null ? o[h] : ''; });
   });
   var oldLast = sheet.getLastRow();
-  ensureRowCapacity_(sheet, 1 + arr.length);
-  applyColumnFormats_(sheet, 2, arr.length, headers, schema);
-  sheet.getRange(2, 1, arr.length, headers.length).setValues(arr);
+  ensureRowCapacity_(sheet, 1 + Math.max(arr.length, 1));
+  applyColumnFormats_(sheet, 2, Math.max(arr.length, 1), headers, schema);
+  if (arr.length) sheet.getRange(2, 1, arr.length, headers.length).setValues(arr);
   var rest = oldLast - (1 + arr.length);
   if (rest > 0) sheet.getRange(2 + arr.length, 1, rest, headers.length).clearContent();
   styleExampleSlots_(sheet, plan, headers.length);
   return arr.length;
 }
 
-// 種別ごとの色分けと区切り線、パターン設定エリアの見た目
+// 種別ごとの色分けと区切り線
 function styleExampleSlots_(sheet, plan, lastCol) {
   try {
     var maxRows = sheet.getMaxRows();
     if (maxRows > 1) sheet.getRange(2, 1, maxRows - 1, lastCol).setBackground(null).setFontWeight('normal').setBorder(false, false, false, false, false, false);
     sheet.setConditionalFormatRules([]);
-    plan.spans.concat(plan.defSpans).forEach(function (s) {
+    plan.spans.forEach(function (s) {
+      if (!s.size) return;
       var r = sheet.getRange(2 + s.start, 1, s.size, lastCol);
       r.setBackground(EXAMPLE_KIND_BG[s.kind]);
       r.setBorder(true, null, null, null, null, null, '#5f6368', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
     });
-    sheet.getRange(2 + plan.markerIdx, 1, 1, lastCol).setBackground('#37474f').setFontColor('#ffffff').setFontWeight('bold');
-    sheet.getRange(2 + plan.defHeaderIdx, 1, 1, lastCol).setBackground('#cfd8dc').setFontWeight('bold');
   } catch (e) {
     try { Logger.log('例文シートの色分けに失敗: ' + e.message); } catch (e2) { /* ignore */ }
   }
@@ -416,23 +361,71 @@ function dropExampleEnabledColumn_() {
   return disabled;
 }
 
-// 既存の「例文」シートを12枠＋パターン設定のレイアウトに並べ直す（すでに同じ並びなら見た目だけ更新）。戻り値: true=並べ直した
+// 旧バージョンの「例文」シート（パターンA〜Dの記号＋下の「パターンの設定」表）を、「パターン（特徴）」列の形に変換する
+//   記号の意味（下の表の文）を、各例文の「パターン（特徴）」に書き写す。戻り値: 変換した例文の件数（変換が要らなければ -1）
+function convertLegacyExamplePatterns_() {
+  var sheet = getSheet_(SHEET.examples);
+  if (!sheet || sheet.getLastColumn() < 1) return -1;
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(trimStr_);
+  if (headers.indexOf('パターン') === -1 || headers.indexOf(EXAMPLE_PATTERN_HEADER) !== -1) return -1;
+  var t = readTable_(SHEET.examples);
+  var markerRow = 0;
+  t.rows.forEach(function (r) { if (!markerRow && str_(r['種別']).indexOf('■') === 0) markerRow = r._row; });
+  var defs = { product: {}, empathy: {}, question: {} };
+  var examples = [];
+  t.rows.forEach(function (r) {
+    if (markerRow && r._row > markerRow) {
+      var k = labelToKey_(EXAMPLE_KIND_LABELS, r['種別']);
+      var p = trimStr_(r['パターン']).toUpperCase();
+      var d = trimStr_(r[EXAMPLE_BODY_HEADER]);
+      if (k && /^[A-D]$/.test(p) && d) defs[k][p] = d;
+    } else if (!markerRow || r._row < markerRow) {
+      examples.push(r);
+    }
+  });
+  var objs = [];
+  examples.forEach(function (r) {
+    if (!str_(r[EXAMPLE_BODY_HEADER]).trim()) return;
+    var k = labelToKey_(EXAMPLE_KIND_LABELS, r['種別']);
+    var p = trimStr_(r['パターン']).toUpperCase();
+    var o = {};
+    o['種別'] = r['種別'];
+    o['シーン'] = r['シーン'];
+    o[EXAMPLE_BODY_HEADER] = r[EXAMPLE_BODY_HEADER];
+    o[EXAMPLE_PATTERN_HEADER] = (k && (defs[k][p] || (LEGACY_PATTERN_DEFAULTS[k] || {})[p])) || '';
+    o['子投稿（商品のみ）'] = r['子投稿（商品のみ）'];
+    o['追加元'] = r['追加元'];
+    objs.push(o);
+  });
+  // 見出しを新しい並びに書き換え、古い入力規則・書式を消してから、種別ごとにまとめて書き直す
+  var schema = getSheetSchemas_()[SHEET.examples];
+  var width = Math.max(sheet.getLastColumn(), schema.headers.length);
+  var newHeaders = schema.headers.slice();
+  while (newHeaders.length < width) newHeaders.push('');
+  sheet.getRange(1, 1, 1, width).setValues([newHeaders]);
+  var maxRows = Math.max(sheet.getMaxRows() - 1, 1);
+  var body = sheet.getRange(2, 1, maxRows, width);
+  if (typeof body.clearDataValidations === 'function') body.clearDataValidations();
+  body.clearContent();
+  writeExampleSlots_(objs);
+  return objs.length;
+}
+
+// 既存の「例文」シートを、種別ごと（商品・共感・問いかけ）にまとまった並びに直す（すでに同じ並びなら見た目だけ更新）。戻り値: true=並べ直した
 function layoutExampleSlots_() {
   var ex = readExampleRows_();
   if (!ex.sheet) return false;
-  var defs = loadPatternDefs_();
-  var plan = planExampleLayout_(ex.examples, defs);
-  var bodyKey = '本文（親投稿・つぶやき）';
-  var sig = function (o, row) { return row + ':' + str_(o['種別']) + ':' + trimStr_(o['パターン']) + ':' + str_(o[bodyKey]); };
+  var plan = planExampleLayout_(ex.examples);
+  var sig = function (o, row) { return row + ':' + str_(o['種別']) + ':' + str_(o[EXAMPLE_BODY_HEADER]); };
   var want = [];
   plan.rows.forEach(function (o, i) { if (Object.keys(o).length) want.push(sig(o, i + 2)); });
   var t = readTable_(SHEET.examples);
-  var have = t.rows.map(function (o) { return sig(o, o._row); });
+  var have = t.rows.filter(function (o) { return str_(o[EXAMPLE_BODY_HEADER]).trim(); }).map(function (o) { return sig(o, o._row); });
   if (want.join('|') === have.join('|')) {
     styleExampleSlots_(t.sheet, plan, t.sheet.getLastColumn());
     return false;
   }
-  writeExampleSlots_(ex.examples, defs);
+  writeExampleSlots_(ex.examples);
   return true;
 }
 
@@ -884,16 +877,13 @@ function syncExampleSheet_() {
   info.sheet.getRange(2, col['種別'] + 1, rows, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(['商品', '共感', '問いかけ'], true).setAllowInvalid(true).build()
   );
-  info.sheet.getRange(2, col['パターン'] + 1, rows, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(PATTERN_LETTERS, true).setAllowInvalid(true).build()
-  );
-  ['本文（親投稿・つぶやき）', '子投稿（商品のみ）', 'シーン'].forEach(function (h) {
+  ['本文（親投稿・つぶやき）', 'パターン（特徴）', '子投稿（商品のみ）', 'シーン'].forEach(function (h) {
     info.sheet.getRange(2, col[h] + 1, rows, 1).setWrap(true).setVerticalAlignment('top');
   });
   setHeaderNotes_(info.sheet, info.headers, {
-    '種別': 'どの投稿づくりの「お手本」か。色分けされた4枠ずつ（商品・共感・問いかけ）。各種別の【上から4件まで】がAIに渡されます。空き枠には、お気に入りの投稿などを自由に入れられます',
+    '種別': 'どの投稿づくりの「お手本」か（商品・共感・問いかけ）。各種別の【上から4件まで】がAIに渡されます。お気に入りの投稿などを、行を足して自由に入れられます',
     'シーン': 'その例がどんな場面かのメモ（AIにも渡ります）',
-    'パターン': '話の型の目印（A〜D）。意味は、このシートの下の「■ パターンの設定」で種別ごとに自由に決められます。AIは設定されたパターンの中から1つ選んで書きます',
+    'パターン（特徴）': 'その例文の意図・型を一言で（例：「悩み → 前向きな着地」「A派？B派？の2択の質問」）。AIはこれを見て、投稿のテーマに合う型を選び、その例文の流れに似せて書きます。空欄でもOK',
     '本文（親投稿・つぶやき）': 'お手本の文章。AIはこの温度感・改行のリズム・長さ・書き方（「使ってる」のような体験談か、「気になってる」のような検討か）を真似します。内容の正しさまでは保証されないので、AIが書いた文は必ず確認してください',
     '子投稿（商品のみ）': '商品あり投稿で、コメント欄に付くリンクへの一言。親投稿の流れを受けて書きます',
     '追加元': 'AIが作った行は、④ 設定生成をやり直すと入れ替わります。手で足した行は残ります',
@@ -1007,6 +997,8 @@ function migrateSheetsCore_(opts) {
   removeLegacyColumn_(SHEET.history, 'スタンス');
   var droppedEnabled = dropExampleEnabledColumn_();
   if (droppedEnabled >= 0) report.push('「' + SHEET.examples + '」: 「有効」列を廃止しました（全部有効として扱います）' + (droppedEnabled ? '。これまで無効だった例文が' + droppedEnabled + '件あり、有効になりました。不要なら行ごと削除してください' : ''));
+  var convertedPatterns = convertLegacyExamplePatterns_();
+  if (convertedPatterns >= 0) report.push('「' + SHEET.examples + '」: パターンの記号（A〜D）と「パターンの設定」の表をやめて、各例文の「パターン（特徴）」列に書き写しました（' + convertedPatterns + '件）');
   var ex = syncExampleSheet_();
   var hi = syncHistorySheet_();
   var lg = syncOneSheet_(SHEET.logs, getSheetSchemas_()[SHEET.logs]);
@@ -1017,8 +1009,8 @@ function migrateSheetsCore_(opts) {
   // 空行（チェックボックスだけの行）で押し下げられたデータを詰める（詰まっていれば何もしない）
   var movedThemes = compactTable_(SHEET.themes);
   if (movedThemes) report.push('「' + SHEET.themes + '」: 空行を取り除き、' + movedThemes + '行を上に詰めました');
-  // 「例文」は、種別ごとに4枠（パターンA〜D）＋その下にパターンの設定、のレイアウトに並べる（入力済みの例文はそのまま）
-  if (layoutExampleSlots_()) report.push('「' + SHEET.examples + '」: 種別ごと（商品・共感・問いかけ）の4枠と、その下の「パターンの設定」を並べました');
+  // 「例文」は、種別ごと（商品・共感・問いかけ）にまとめた並びにする（入力済みの例文はそのまま）
+  if (layoutExampleSlots_()) report.push('「' + SHEET.examples + '」: 種別ごと（商品・共感・問いかけ）にまとめて並べました');
 
   // 未適用の移行を順番に（途中で失敗したら、そこまでの適用済みバージョンを記録して止める）
   var applied = before;

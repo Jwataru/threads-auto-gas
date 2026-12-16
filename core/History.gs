@@ -358,7 +358,7 @@ function loadExamples_() {
     var body = str_(r['本文（親投稿・つぶやき）']);
     if (!kind || !body.trim()) return;
     var scene = trimStr_(r['シーン']);
-    var pattern = trimStr_(r['パターン']);
+    var pattern = trimStr_(r['パターン（特徴）']);
     if (kind === 'product') {
       var reply = str_(r['子投稿（商品のみ）']);
       if (!reply.trim()) return;
