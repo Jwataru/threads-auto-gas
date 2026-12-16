@@ -43,13 +43,13 @@ function getSheetSchemas_() {
     dateCols: ['最終使用', '追加日'],
   };
   schemas[S.examples] = {
-    headers: ['種別', 'シーン', 'パターン', 'スタンス', '本文（親投稿・つぶやき）', '子投稿（商品のみ）', '追加元'],
-    widths: [80, 220, 70, 90, 520, 360, 90],
+    headers: ['種別', 'シーン', 'パターン', '本文（親投稿・つぶやき）', '子投稿（商品のみ）', '追加元'],
+    widths: [80, 220, 70, 520, 360, 90],
     textCols: ['シーン', '本文（親投稿・つぶやき）', '子投稿（商品のみ）'],
   };
   schemas[S.history] = {
-    headers: ['投稿日時', '種別', 'テーマ／検索', '本文（親投稿）', '子投稿', '商品名', '商品キー', '補助キー', 'アフィリエイトURL', '価格', '取得元', '親投稿ID', '子投稿ID', 'ステータス', '実行元', 'シーン', 'パターン', 'スタンス', '検索条件', '選出理由', '文面生成元', 'モデル', '備考', 'オチの型', 'オチ型の由来', 'ツールver'],
-    widths: [150, 70, 200, 420, 300, 240, 130, 130, 260, 70, 70, 160, 160, 130, 70, 200, 60, 90, 260, 220, 80, 130, 200, 170, 90, 80],
+    headers: ['投稿日時', '種別', 'テーマ／検索', '本文（親投稿）', '子投稿', '商品名', '商品キー', '補助キー', 'アフィリエイトURL', '価格', '取得元', '親投稿ID', '子投稿ID', 'ステータス', '実行元', 'シーン', 'パターン', '検索条件', '選出理由', '文面生成元', 'モデル', '備考', 'オチの型', 'オチ型の由来', 'ツールver'],
+    widths: [150, 70, 200, 420, 300, 240, 130, 130, 260, 70, 70, 160, 160, 130, 70, 200, 60, 260, 220, 80, 130, 200, 170, 90, 80],
     textCols: ['本文（親投稿）', '子投稿', '商品キー', '補助キー', '親投稿ID', '子投稿ID', 'テーマ／検索', '商品名', 'シーン', '検索条件', '選出理由', '備考', 'オチの型', 'オチ型の由来', 'ツールver'],
     dateCols: ['投稿日時'],
   };
@@ -659,7 +659,7 @@ function syncSettingsRows_() {
   var removeRows = [];
   var keptCustom = [];
   // 取り下げた項目（v1.17.0 で追加した「インサイト祭り」関連）が残っていれば消す
-  ['WEIGHT_INSIGHT', 'INSIGHT_TOPIC_TAG', 'POST_ENABLED', 'DAILY_POST_LIMIT', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT', 'TIME_AWARE_POSTING'].forEach(function (k) { if (existing[k]) removeRows.push(existing[k]._row); });
+  ['WEIGHT_INSIGHT', 'INSIGHT_TOPIC_TAG', 'POST_ENABLED', 'DAILY_POST_LIMIT', 'CLAIM_OWN_EXPERIENCE', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT', 'TIME_AWARE_POSTING'].forEach(function (k) { if (existing[k]) removeRows.push(existing[k]._row); });
   SETTING_DEFS.forEach(function (def) {
     var row = existing[def.key];
     if (!isSettingVisible_(def.key)) {
@@ -887,9 +887,6 @@ function syncExampleSheet_() {
   info.sheet.getRange(2, col['パターン'] + 1, rows, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(PATTERN_LETTERS, true).setAllowInvalid(true).build()
   );
-  info.sheet.getRange(2, col['スタンス'] + 1, rows, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(['considering', 'experience'], true).setAllowInvalid(true).build()
-  );
   ['本文（親投稿・つぶやき）', '子投稿（商品のみ）', 'シーン'].forEach(function (h) {
     info.sheet.getRange(2, col[h] + 1, rows, 1).setWrap(true).setVerticalAlignment('top');
   });
@@ -897,9 +894,8 @@ function syncExampleSheet_() {
     '種別': 'どの投稿づくりの「お手本」か。色分けされた4枠ずつ（商品・共感・問いかけ）。各種別の【上から4件まで】がAIに渡されます。空き枠には、お気に入りの投稿などを自由に入れられます',
     'シーン': 'その例がどんな場面かのメモ（AIにも渡ります）',
     'パターン': '話の型の目印（A〜D）。意味は、このシートの下の「■ パターンの設定」で種別ごとに自由に決められます。AIは設定されたパターンの中から1つ選んで書きます',
-    'スタンス': '商品ありのみ。considering=検討（これから探してる・候補にしてる）／experience=体験（使ってる・読んでる）。体験談をオフにしている間は considering の例だけが使われます',
-    '本文（親投稿・つぶやき）': 'お手本の文章。AIはこの温度感・改行のリズム・長さを真似します（文面や題材はコピーしません）',
-    '子投稿（商品のみ）': '商品あり投稿で、コメント欄に付くリンクへの一言。親投稿と同じスタンスで書く',
+    '本文（親投稿・つぶやき）': 'お手本の文章。AIはこの温度感・改行のリズム・長さ・書き方（「使ってる」のような体験談か、「気になってる」のような検討か）を真似します。内容の正しさまでは保証されないので、AIが書いた文は必ず確認してください',
+    '子投稿（商品のみ）': '商品あり投稿で、コメント欄に付くリンクへの一言。親投稿の流れを受けて書きます',
     '追加元': 'AIが作った行は、設定を作り直すと入れ替わります。手で足した行は残ります',
   });
   return { addedHeaders: info.added };
@@ -1007,6 +1003,8 @@ function migrateSheetsCore_(opts) {
   var g = syncGeneratedRows_();
   report.push('「' + SHEET.generated + '」: 行 +' + g.addedRows + '件');
   var th = syncThemeSheet_();
+  removeLegacyColumn_(SHEET.examples, 'スタンス'); // v1.22.0 で廃止（体験／検討は本文の言い回しから自動で判断）
+  removeLegacyColumn_(SHEET.history, 'スタンス');
   var droppedEnabled = dropExampleEnabledColumn_();
   if (droppedEnabled >= 0) report.push('「' + SHEET.examples + '」: 「有効」列を廃止しました（全部有効として扱います）' + (droppedEnabled ? '。これまで無効だった例文が' + droppedEnabled + '件あり、有効になりました。不要なら行ごと削除してください' : ''));
   var ex = syncExampleSheet_();

@@ -48,7 +48,6 @@ function rowToRecord_(r) {
     theme: trimStr_(r['テーマ／検索']),
     scene: trimStr_(r['シーン']),
     pattern: trimStr_(r['パターン']),
-    stance: trimStr_(r['スタンス']),
     parentText: str_(r['本文（親投稿）']),
     replyText: str_(r['子投稿']),
     title: trimStr_(r['商品名']),
@@ -95,7 +94,6 @@ function recordToRow_(rec) {
     '実行元': rec.runBy || '',
     'シーン': rec.scene || '',
     'パターン': rec.pattern || '',
-    'スタンス': rec.stance || '',
     '検索条件': rec.search ? JSON.stringify(rec.search) : '',
     '選出理由': rec.relevanceReason || '',
     '文面生成元': rec.textSource || '',
@@ -337,6 +335,19 @@ function updateThemeUsageColumns_() {
   });
 }
 
+// 商品あり例文が「体験ベース」か「検討ベース」かは、本文の言い回しから自動で決める（シートに印は付けない）
+//   体験の言い回し（「買ってよかった」「使ってる」など）があれば experience、なければ considering
+function exampleStance_(parentText, replyText) {
+  var P = COPY_PATTERNS;
+  return P.experienceClaim.test(parentText + '\n' + replyText) || P.experienceInReply.test(replyText) ? 'experience' : 'considering';
+}
+
+// 体験談（使った・買ってよかった）を書いてよいか: 「例文」シートの商品あり例文に、体験の言い回しのものが1つでもあれば true
+//   無ければ検討ベースだけで書く（「使った・試した」の断定は自動チェックで弾く）
+function claimOwnExperience_() {
+  return loadExamples_().product.some(function (e) { return e.stance === 'experience'; });
+}
+
 // 「例文」シートから、例文（「パターンの設定」より上の行）を種別ごとに取り出す
 //   戻り値: { product:[{scene,stance,pattern,parentText,replyText}], empathy:[{scene,pattern,text}], question:[...] }
 function loadExamples_() {
@@ -351,8 +362,7 @@ function loadExamples_() {
     if (kind === 'product') {
       var reply = str_(r['子投稿（商品のみ）']);
       if (!reply.trim()) return;
-      var stance = trimStr_(r['スタンス']);
-      out.product.push({ scene: scene, stance: stance === 'experience' ? 'experience' : 'considering', pattern: pattern, parentText: unescapeNewlines_(body), replyText: unescapeNewlines_(reply) });
+      out.product.push({ scene: scene, stance: exampleStance_(unescapeNewlines_(body), unescapeNewlines_(reply)), pattern: pattern, parentText: unescapeNewlines_(body), replyText: unescapeNewlines_(reply) });
     } else {
       out[kind].push({ scene: scene, pattern: pattern, text: unescapeNewlines_(body) });
     }

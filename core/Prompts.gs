@@ -28,7 +28,7 @@ var COPY_PATTERNS = {
   price: /\d[\d,]*円/,
   stiffHard: /思いました|ございます/, // 硬い書き言葉（hard）
   politeSoft: /(です|ます)[。！\n]|(です|ます)$/, // 「です・ます」調（soft）
-  // 体験談を書かせない設定のとき、「その商品を使った・試した結果」の断定として弾く表現
+  // 例文に体験の言い回しが無いとき、「その商品を使った・試した結果」の断定として弾く表現
   experienceClaim: /(試してみた(?!い)|試したら|使ってみた(?!い)|読んでみた(?!い)|買ってみた(?!い)|飲んでみた(?!い)|食べてみた(?!い)|着てみた(?!い)|履いてみた(?!い)|買ってよかった|買って正解|楽になった(?!ら)|変化があった|効果があった|効いた|刺さった|リピートしてる|愛用してる)/,
   // 体験ベース（experience）の子投稿に混ざってはいけない、未購入の表現
   unpurchasedInReply: /(気になって|気になる|よさそう|良さそう|候補|迷って)/,
@@ -145,7 +145,7 @@ function getProductCopyTool_() {
         scene: { type: 'string', description: '商品のテーマに直結する、アカウントのターゲットの日常シーン・悩み（短い一文）' },
         stance: {
           type: 'string',
-          enum: getSetting_('CLAIM_OWN_EXPERIENCE') ? ['experience', 'considering'] : ['considering'],
+          enum: claimOwnExperience_() ? ['experience', 'considering'] : ['considering'],
           description: '親投稿と子投稿で一貫させるスタンス。experience=体験ベース / considering=検討ベース（これから探している・取り入れたい）',
         },
         pattern: { type: 'string', enum: ['A', 'B', 'C', 'D'], description: 'システムプロンプトのパターン設定のうち、この投稿で使った型の記号' },
@@ -561,7 +561,7 @@ function buildProductSystemPrompt_(o) {
   var claim = o.claimOwnExperience;
   var stanceRule = claim
     ? '- stance は "experience"（体験ベース）か "considering"（検討ベース）のどちらか。商品の内容に合うほうをAIが選ぶ'
-    : '- 今回は体験談を書かない設定。stance は必ず "considering"（検討ベース）にする。「読んだ・使った・試した・見た」という、その商品に関する体験は書かない。「楽になった」「変化があった」「試してみた」「使ってみた」「読んでみた」「刺さった」「買ってよかった」のような、その商品を使った結果の断定も使わない。悩みから前向きに着地するパターンの着地は「試してみようかな」「楽になりそう」のように期待で終える';
+    : '- 今回は例文が検討ベースなので、体験談は書かない。stance は必ず "considering"（検討ベース）にする。「読んだ・使った・試した・見た」という、その商品に関する体験は書かない。「楽になった」「変化があった」「試してみた」「使ってみた」「読んでみた」「刺さった」「買ってよかった」のような、その商品を使った結果の断定も使わない。悩みから前向きに着地するパターンの着地は「試してみようかな」「楽になりそう」のように期待で終える';
 
   return (
     o.persona + '\n' +

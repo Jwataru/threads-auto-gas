@@ -95,10 +95,11 @@ function validatePersona_(personaSummary) {
 }
 
 // Few-shot 例が、実際の投稿に課すルール（禁止表現・文字数・体験談など）を破っていないか確認する
-function validateExamples_(productExamples, empathyExamples, questionExamples) {
+// claimOverride: 省略すると、渡された例文に体験の言い回しがあるかで決める。false を渡すと検討ベース固定（設定の生成時）
+function validateExamples_(productExamples, empathyExamples, questionExamples, claimOverride) {
   var P = COPY_PATTERNS;
   var L = getPostLimits_();
-  var claim = getSetting_('CLAIM_OWN_EXPERIENCE');
+  var claim = typeof claimOverride === 'boolean' ? claimOverride : productExamples.some(function (e) { return e.stance === 'experience'; });
   var casual = getSetting_('ENFORCE_CASUAL_TONE');
   var banned = getSetting_('BANNED_PHRASES');
   var defs = loadPatternDefs_();
@@ -133,6 +134,8 @@ function validateExamples_(productExamples, empathyExamples, questionExamples) {
     if (!claim) {
       var m = (e.parentText + '\n' + e.replyText).match(P.experienceClaim);
       if (m) issues.push('productExamples[' + i + '] に使用体験の断定「' + m[0] + '」があります');
+      var m3 = e.replyText.match(P.experienceInReply);
+      if (m3) issues.push('productExamples[' + i + '] の子投稿に体験の表現「' + m3[0] + '」があります（検討ベースにしてください）');
     }
   });
 
@@ -159,7 +162,7 @@ function validateExamples_(productExamples, empathyExamples, questionExamples) {
 }
 
 function validatePersonaPart_(s) {
-  var ex = validateExamples_(s.productExamples, s.empathyExamples, s.questionExamples);
+  var ex = validateExamples_(s.productExamples, s.empathyExamples, s.questionExamples, false);
   var all = validatePersona_(s.personaSummary).concat(ex);
   all.soft = ex.soft || [];
   return all;
@@ -240,7 +243,7 @@ function generateSettingsPart_(part, profileText) {
   var label = part === 'themes' ? 'テーマの生成' : 'ペルソナ・例文の生成';
   var system = buildSettingsSystemPrompt_({
     part: part,
-    claimOwnExperience: getSetting_('CLAIM_OWN_EXPERIENCE'),
+    claimOwnExperience: false, // 生成する例文は、検討ベース固定（体験談を使いたい人は、自分で体験の例文を足す）
     examplesPerKind: INTERNAL.EXAMPLES_PER_KIND,
     postLimits: getPostLimits_(),
     productSource: getSetting_('PRODUCT_SOURCE'),
@@ -384,13 +387,13 @@ function saveGeneratedSettings_(data) {
     var keepEx = exTable.examples.filter(function (r) { return !isAiSource_(r['追加元']) && str_(r['本文（親投稿・つぶやき）']).trim(); });
     var rows = [];
     data.persona.productExamples.forEach(function (e) {
-      rows.push({ '種別': EXAMPLE_KIND_LABELS.product, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': e.stance, '本文（親投稿・つぶやき）': e.parentText, '子投稿（商品のみ）': e.replyText, '追加元': SOURCE_INITIAL });
+      rows.push({ '種別': EXAMPLE_KIND_LABELS.product, 'シーン': e.scene, 'パターン': e.pattern, '本文（親投稿・つぶやき）': e.parentText, '子投稿（商品のみ）': e.replyText, '追加元': SOURCE_INITIAL });
     });
     data.persona.empathyExamples.forEach(function (e) {
-      rows.push({ '種別': EXAMPLE_KIND_LABELS.empathy, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': '', '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
+      rows.push({ '種別': EXAMPLE_KIND_LABELS.empathy, 'シーン': e.scene, 'パターン': e.pattern, '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
     });
     data.persona.questionExamples.forEach(function (e) {
-      rows.push({ '種別': EXAMPLE_KIND_LABELS.question, 'シーン': e.scene, 'パターン': e.pattern, 'スタンス': '', '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
+      rows.push({ '種別': EXAMPLE_KIND_LABELS.question, 'シーン': e.scene, 'パターン': e.pattern, '本文（親投稿・つぶやき）': e.text, '子投稿（商品のみ）': '', '追加元': SOURCE_INITIAL });
     });
     writeExampleSlots_(keepEx.concat(rows));
   }

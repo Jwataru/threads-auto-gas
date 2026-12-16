@@ -571,6 +571,37 @@ console.log('== loader');
     assert(!/空行を取り除き/.test(run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
   });
 
+  t('体験談を書いてよいかは、例文の言い回しで自動で決まる（設定・スタンス列は無い）。体験の例文が無い間は「使ってみた」の断定を弾く', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    assert(!env.sheetValues('設定').some(r => r[3] === 'CLAIM_OWN_EXPERIENCE'), 'no setting row');
+    assert(!env.sheetValues('例文')[0].includes('スタンス') && !env.sheetValues('投稿履歴')[0].includes('スタンス'), 'no stance columns');
+    const copy = JSON.stringify({ parentText: '寝る前に使ってみたら楽になった', replyText: '候補にしてるのがこれ👇', stance: 'considering' });
+    const hardOf = () => JSON.parse(run('JSON.stringify(validateCopy_(' + copy + ', { title: "x" }, []).hard)'));
+    assert.strictEqual(run('exampleStance_("気になってる", "候補にしてる👇")'), 'considering');
+    assert.strictEqual(run('exampleStance_("買ってよかった", "ずっと使ってる👇")'), 'experience');
+    assert.strictEqual(run('claimOwnExperience_()'), false, 'no examples -> considering only');
+    assert(hardOf().some(m => /使用体験の断定/.test(m)), 'experience claim is rejected: ' + hardOf());
+    // 検討の例文だけでも false。体験の言い回しの例文を足すと true
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(2, 1, 1, 5).setValues([['商品', 'メモ', 'A', '最近ゆっくり読む時間がなくて焦る…', '候補にしてるのがこれ👇']]); })()");
+    assert.strictEqual(run('claimOwnExperience_()'), false);
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(3, 1, 1, 5).setValues([['商品', 'メモ', 'B', '寝る前に使ってみたら楽になった', 'ずっと使ってる👇']]); })()");
+    assert.strictEqual(run('claimOwnExperience_()'), true, 'an experience-style example enables experience posts');
+    assert(!hardOf().some(m => /使用体験の断定/.test(m)), 'no longer rejected: ' + hardOf());
+  });
+
+  t('旧シートの「スタンス」列は、アップデートで例文・投稿履歴の両方から消える（他の列の値は変わらない）', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(2, 1, 1, 5).setValues([['商品', 'S1', 'A', '親1', '子1']]); })()");
+    const ex = env.sheets['例文'].grid; ex.forEach((row, i) => row.splice(3, 0, i === 0 ? 'スタンス' : 'considering'));
+    const hi = env.sheets['投稿履歴'].grid; const hIdx = hi[0].indexOf('パターン') + 1; hi.forEach((row, i) => row.splice(hIdx, 0, i === 0 ? 'スタンス' : 'x'));
+    run('runMigration({})');
+    assert(!env.sheetValues('例文')[0].includes('スタンス') && !env.sheetValues('投稿履歴')[0].includes('スタンス'));
+    const r2 = env.sheetValues('例文')[1];
+    assert.deepStrictEqual(r2.slice(0, 5), ['商品', 'S1', 'A', '親1', '子1']);
+  });
+
   t('examples sheet: no 有効 column; 3 kinds x 4 slots (A-D) + editable pattern settings below; generation fills A/B; manual rows and edited definitions survive regeneration; legacy sheets are converted without losing data', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');
@@ -610,10 +641,10 @@ console.log('== loader');
     const ex = JSON.parse(run('JSON.stringify(loadExamples_())'));
     assert.strictEqual(ex.product.length, 2); assert.strictEqual(ex.empathy.length, 2); assert.strictEqual(ex.question.length, 2);
     // 空き枠（共感C = 8行目）に自分の例文 → 使われる
-    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(8, 5).setValue('自分の共感例文です☺️'); sh.getRange(8, 2).setValue('メモ'); })()");
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(8, 4).setValue('自分の共感例文です☺️'); sh.getRange(8, 2).setValue('メモ'); })()");
     assert.strictEqual(JSON.parse(run('JSON.stringify(loadExamples_())')).empathy.length, 3);
     // 定義を編集: 共感に C を足し、問いかけ B の文言を変える
-    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 5).setValue('ゆるい雑談・独り言'); if (r['種別'] === '問いかけ' && r['パターン'] === 'B') sh.getRange(r._row, 5).setValue('カスタム問いかけB'); }); })()");
+    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 4).setValue('ゆるい雑談・独り言'); if (r['種別'] === '問いかけ' && r['パターン'] === 'B') sh.getRange(r._row, 4).setValue('カスタム問いかけB'); }); })()");
     const d2 = JSON.parse(run('JSON.stringify(loadPatternDefs_())'));
     assert.deepStrictEqual(Object.keys(d2.empathy), ['A', 'B', 'C']); assert.strictEqual(d2.question.B, 'カスタム問いかけB');
     // プロンプトと検証は定義に従う
@@ -625,7 +656,7 @@ console.log('== loader');
     // Poster/Generator は A〜D を受け付ける
     assert.strictEqual(run("normalizePersonaPart_({ empathyExamples: [{ scene: 'x', pattern: 'D', text: 't' }] }).empathyExamples[0].pattern"), 'D');
     // 再生成（C が定義されているので、モックAIの A/B だけでは検証に通らない＝C が必要）→ いったん C 定義を消してから再生成
-    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 5).setValue(''); }); })()");
+    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 4).setValue(''); }); })()");
     assert(run('refreshSettings({confirm:false, fresh:true})').saved);
     s = slots();
     assert.strictEqual(s.length, 12);
@@ -1008,7 +1039,7 @@ console.log('== loader');
     run('setupSheets()');
     const keys = () => env.sheetValues('設定').slice(1).map(r => r[3]).filter(Boolean);
     const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
-    assert.strictEqual(VIS.length, 15);
+    assert.strictEqual(VIS.length, 14);
     assert.deepStrictEqual(keys().slice().sort(), VIS.slice().sort(), 'new sheet shows exactly the visible items');
     // 隠れた項目も、既定値で動く
     assert.strictEqual(run("getSetting_('POST_TARGET_MIN')"), 80); assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 30); assert.strictEqual(run("getSetting_('ENDING_ENABLED')"), true);
@@ -1052,7 +1083,7 @@ console.log('== loader');
     const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');
     // 「はじめに」は説明だけ（状態の行は置かない）
     const guide = text('はじめに');
-    assert(/「例文」シートの使い方/.test(guide) && /パターン/.test(guide) && /スタンス/.test(guide) && /considering/.test(guide) && /上から4件/.test(guide), 'guide explains examples');
+    assert(/「例文」シートの使い方/.test(guide) && /パターン/.test(guide) && /お手本/.test(guide) && /体験の書き方/.test(guide) && /上から4件/.test(guide), 'guide explains examples');
     assert(/「テーマ管理」シートの使い方/.test(guide));
     assert(!/■ 現在の状態/.test(guide) && !/自動投稿のトリガー（/.test(guide), 'status is not in the guide');
     // 「現在の状況」は操作のあとに自動で更新される
