@@ -31,7 +31,6 @@ function onOpen() {
       ui.createMenu('メンテナンス')
         .addItem('テーマ追加生成', 'menuAppendThemes')
         .addItem('最新版にアップデート（ツールの更新＋シートの更新）', 'menuMigrate')
-        .addItem('スプレッドシートのバックアップを作成', 'menuBackup')
         .addItem('Threadsトークンを今すぐ更新', 'menuRefreshToken')
     )
     .addToUi();
@@ -277,6 +276,7 @@ function menuMigrate() {
   });
 }
 
+// メニューからは外した（シートを複製すれば足りるため）。Loader.gs の窓口を残すため、関数だけ残してある
 function menuBackup() {
   menuRun_('バックアップ', function () {
     var url = backupSpreadsheet_();

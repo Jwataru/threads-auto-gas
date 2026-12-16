@@ -356,7 +356,7 @@ console.log('== loader');
     const entries = vm.runInNewContext(fs.readFileSync(path.join(CORE, 'Entry.gs'), 'utf8') + '\nCORE_ENTRIES');
     const menuSrc = fs.readFileSync(path.join(CORE, 'Menu.gs'), 'utf8');
     const handlers = [...menuSrc.matchAll(/addItem\('[^']*', '([^']*)'\)/g)].map(m => m[1]);
-    assert(handlers.length >= 14);
+    assert(handlers.length >= 13);
     const loaderOwned = ['loaderForceRefresh', 'loaderClearCache', 'loaderShowStatus'];
     handlers.forEach(h => assert(loaderFns.has(h), 'Loader.gs lacks a function for menu item: ' + h));
     handlers.filter(h => !loaderOwned.includes(h) && !/^menuSlot\d$/.test(h)).forEach(h => assert(entries.includes(h), 'CORE_ENTRIES lacks menu handler: ' + h));
@@ -1056,7 +1056,7 @@ console.log('== loader');
     L.run('onOpen()');
     const items = JSON.stringify(L.env.menus[L.env.menus.length - 1]);
     ['menuPreviewEmpathy', 'menuCheckProperties', 'loaderClearCache', 'loaderShowStatus', 'loaderForceRefresh', 'menuUpdateUsage', 'menuPreviewEnding', 'menuFillEndings'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
-    ['menuMigrate', 'menuAppendThemes', 'menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate', 'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow', 'menuSetupTriggers', 'menuRemoveTriggers', 'menuBackup', 'menuRefreshToken'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
+    ['menuMigrate', 'menuAppendThemes', 'menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate', 'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow', 'menuSetupTriggers', 'menuRemoveTriggers', 'menuRefreshToken'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
     ['menuDiagnose', 'menuVersion'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
     // 親メニューの構成と順序（指定どおり）
     const top = L.env.menus[L.env.menus.length - 1];
@@ -1065,9 +1065,9 @@ console.log('== loader');
       ['menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate'],
       ['menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow'],
       ['menuSetupTriggers', 'menuRemoveTriggers'],
-      ['menuAppendThemes', 'menuMigrate', 'menuBackup', 'menuRefreshToken'],
+      ['menuAppendThemes', 'menuMigrate', 'menuRefreshToken'],
     ]);
-    assert.strictEqual(top.items.length, 14, 'no top-level loose items');
+    assert.strictEqual(top.items.length, 13, 'no top-level loose items');
     // シートの並び: はじめに が先頭、現在の状況が2番目
     assert.deepStrictEqual(L.env.getSheetOrder().slice(0, 2), ['はじめに', '現在の状況']);
     const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');

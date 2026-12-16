@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.25.3",
+  "coreVersion": "1.25.4",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "87c78ec8a66052160dbf7fb63b5f5812a5089e10e7efcc7c37e7cdc5a7f7a41a",
+  "hash": "d10495f87b19f4920dc91bfc356fb25111ac98a5d580c11bd4e14d8c90bbacb3",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 22817,
-      "sha256": "dc1109c934c3af57784d67f894ea7167cfe3544b94592c579a0dcec3d2fef05c"
+      "bytes": 23199,
+      "sha256": "4c766d94684605e96b3173b4df10be0c00c729c13bbb424fb2c9a87b1ed81146"
     },
     {
       "name": "Entry.gs",
@@ -72,8 +72,8 @@
     },
     {
       "name": "Menu.gs",
-      "bytes": 43745,
-      "sha256": "9c0cf86fd433974b38bf3eec17527cc5da21b72f93bcf14d455c9ad676b18d78"
+      "bytes": 43805,
+      "sha256": "58e9483aa280aa55b89df6969463e626cc472aefb986636c4e6084752c22ada9"
     },
     {
       "name": "TimeSlot.gs",
