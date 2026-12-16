@@ -241,7 +241,7 @@ function rewriteTable_(name, objs) {
 }
 
 // ---------------------------------------------------------------------
-// 「例文」シート: 商品 → 共感 → 問いかけ の順に、種別ごとにまとめて並べる（種別ごとに【上から5件まで】がAIに渡される）
+// 「例文」シート: 商品 → 共感 → 問いかけ の順に、種別ごとにまとめて並べる（各種別5行。自動生成は上の2行だけ入り、残りは空き枠。種別ごとに【上から5件まで】がAIに渡される）
 //   各行の「パターン（特徴）」に、その例文の意図・型を書く（AIはそれを見て、書き分ける）
 // ---------------------------------------------------------------------
 var EXAMPLE_KIND_ORDER = ['product', 'empathy', 'question'];
@@ -286,7 +286,7 @@ function readExampleRows_() {
   return { sheet: t.sheet, headers: t.headers, examples: t.rows };
 }
 
-// 例文オブジェクトを、種別ごと（商品 → 共感 → 問いかけ）にまとめた並びにする
+// 例文オブジェクトを、種別ごと（商品 → 共感 → 問いかけ）にまとめた並びにする（各種別は最低5行。足りない分は空き枠）
 //   戻り値: { rows:[obj], spans:[{kind,start,size}] }（start は2行目を0とする位置）
 function planExampleLayout_(objs) {
   var groups = { product: [], empathy: [], question: [] };
@@ -305,6 +305,11 @@ function planExampleLayout_(objs) {
       c['種別'] = EXAMPLE_KIND_LABELS[k];
       rows.push(c);
     });
+    // 種別ごとに、AIに渡される件数ぶんの行（空き枠）を用意する。空き枠には、自分の例文を自由に入れられる
+    for (var n = groups[k].length; n < INTERNAL.MAX_EXAMPLES_IN_PROMPT; n++) {
+      var e = {}; e['種別'] = EXAMPLE_KIND_LABELS[k];
+      rows.push(e);
+    }
     spans.push({ kind: k, start: start, size: rows.length - start });
   });
   others.forEach(function (o) { rows.push(o); });
@@ -426,10 +431,9 @@ function layoutExampleSlots_() {
   if (!ex.sheet) return false;
   var plan = planExampleLayout_(ex.examples);
   var sig = function (o, row) { return row + ':' + str_(o['種別']) + ':' + str_(o[EXAMPLE_BODY_HEADER]); };
-  var want = [];
-  plan.rows.forEach(function (o, i) { if (Object.keys(o).length) want.push(sig(o, i + 2)); });
+  var want = plan.rows.map(function (o, i) { return sig(o, i + 2); });
   var t = readTable_(SHEET.examples);
-  var have = t.rows.filter(function (o) { return str_(o[EXAMPLE_BODY_HEADER]).trim(); }).map(function (o) { return sig(o, o._row); });
+  var have = t.rows.map(function (o) { return sig(o, o._row); });
   if (want.join('|') === have.join('|')) {
     styleExampleSlots_(t.sheet, plan, t.sheet.getLastColumn());
     return false;
@@ -890,7 +894,7 @@ function syncExampleSheet_() {
     info.sheet.getRange(2, col[h] + 1, rows, 1).setWrap(true).setVerticalAlignment('top');
   });
   setHeaderNotes_(info.sheet, info.headers, {
-    '種別': 'どの投稿づくりの「お手本」か（商品・共感・問いかけ）。各種別の【上から5件まで】がAIに渡されます。お気に入りの投稿などを、行を足して自由に入れられます',
+    '種別': 'どの投稿づくりの「お手本」か（商品・共感・問いかけ）。各種別の【上から5件まで】がAIに渡されます。空き枠（各種別5行のうち、AIが入れなかった行）に、お気に入りの投稿などを自由に入れられます',
     'シーン': 'その例がどんな場面かのメモ（AIにも渡ります）',
     'パターン（特徴）': 'その例文の意図・型を一言で（例：「悩み → 前向きな着地」「A派？B派？の2択の質問」）。AIはこれを見て、投稿のテーマに合う型を選び、その例文の流れに似せて書きます。空欄でもOK',
     '本文（親投稿・つぶやき）': 'お手本の文章。AIはこの温度感・改行のリズム・長さ・書き方（「使ってる」のような体験談か、「気になってる」のような検討か）を真似します。内容の正しさまでは保証されないので、AIが書いた文は必ず確認してください',
