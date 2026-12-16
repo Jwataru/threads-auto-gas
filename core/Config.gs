@@ -131,10 +131,10 @@ var SETTING_DEFS = [
   { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba', 'travel'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品）／ travel=楽天トラベル（宿泊施設）。変更したら「設定を生成」をやり直す' },
   { key: 'ENFORCE_CASUAL_TONE', section: 'basic', label: '砕けた独り言口調にする', type: 'bool', def: true, desc: 'TRUE=友だちに話すような独り言口調 ／ FALSE=丁寧語などプロフィールの口調に従う' },
   { key: 'AFFILIATE_DISCLOSURE', section: 'basic', label: 'アフィリエイト表記', type: 'string', def: '※アフィリエイトリンクを含みます', desc: '商品投稿の子投稿の末尾に付ける注記' },
-  { key: 'AUTO_APPEND_ENABLED', section: 'basic', label: 'テーマを自動で追加する', type: 'bool', def: false, desc: 'TRUE にすると、「現在の状況」に「⚠ テーマ追加生成をおすすめします」が出る状態（直近で使っていないテーマが少ない）になったとき、自動投稿のあとにAIがテーマを自動で追加します（そのたびにClaude APIの料金がかかります）。FALSE（初期値）のときは、メニュー「テーマ・例文 → テーマ追加生成」で手動で追加します' },
+  { key: 'AUTO_APPEND_ENABLED', section: 'basic', label: 'テーマを自動で追加する', type: 'bool', def: true, desc: 'TRUE にすると、「現在の状況」に「⚠ テーマ追加生成をおすすめします」が出る状態（直近で使っていないテーマが少ない）になったとき、自動投稿のあとにAIがテーマを自動で追加します（そのたびにClaude APIの料金がかかります）。FALSE のときは、メニュー「メンテナンス → テーマ追加生成」で手動で追加します' },
   { key: 'ERROR_NOTIFY_EMAIL', section: 'basic', label: 'エラー通知メール宛先', type: 'string', def: '', desc: '自動投稿が失敗したときにメールを送る宛先（空欄=送らない。ログシートには必ず記録されます）' },
   { key: 'REFRESH_TOKEN_WEEKLY', section: 'basic', label: 'Threadsトークンを毎週自動更新する', type: 'bool', def: true, desc: '長期トークンは約60日で切れるため、毎週更新します（トリガーを設定し直すと反映）' },
-  { key: 'BACKUP_ON_UPDATE', section: 'basic', label: 'アップデートの前に、スプレッドシートのコピー（バックアップ）を作る', type: 'bool', def: true, desc: 'TRUE=最新版にアップデートするとき、先にこのスプレッドシートのコピーを自動で作ります（念のための保険。Googleドライブに同名のコピーが増えます）／ FALSE=コピーを作らずにアップデート' },
+  { key: 'BACKUP_ON_UPDATE', section: 'basic', label: 'アップデートの前に、スプレッドシートのコピー（バックアップ）を作る', type: 'bool', def: false, desc: 'TRUE=最新版にアップデートするとき、先にこのスプレッドシートのコピーを自動で作ります（念のための保険。Googleドライブに同名のコピーが増えます）／ FALSE=コピーを作らずにアップデート' },
 
   // ---------------- 詳細: AI ----------------
   { key: 'CLAUDE_MODEL', section: 'advanced', label: 'Claudeのモデル', type: 'string', def: 'claude-haiku-5-5', desc: '軽量なHaiku系を推奨。例: claude-haiku-5-5（旧: claude-haiku-4-5）' },

@@ -342,7 +342,7 @@ function writeExampleSlots_(objs) {
 function styleExampleSlots_(sheet, plan, lastCol) {
   try {
     var maxRows = sheet.getMaxRows();
-    if (maxRows > 1) sheet.getRange(2, 1, maxRows - 1, lastCol).setBackground(null).setFontWeight('normal').setBorder(false, false, false, false, false, false);
+    if (maxRows > 1) sheet.getRange(2, 1, maxRows - 1, lastCol).setBackground(null).setFontColor('#000000').setFontWeight('normal').setBorder(false, false, false, false, false, false);
     sheet.setConditionalFormatRules([]);
     plan.spans.forEach(function (s) {
       if (!s.size) return;

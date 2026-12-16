@@ -696,9 +696,10 @@ console.log('== loader');
     assert(st.indexOf('■ おすすめの操作') < st.indexOf('■ 現在の状態'), 'advice comes first');
     // 生成直後は使っていないテーマだらけ → 追加不要。テーマの残りと自動追加の状態（初期はOFF）も出る
     assert(/✔ テーマ追加生成は、今は不要です/.test(st) && /■ テーマの残り/.test(st) && /共感テーマ：直近\d+回で未使用 \d+件 \/ 有効 \d+件/.test(st), st);
-    assert(/・テーマの自動追加: OFF/.test(st) && /「テーマを自動で追加する」を TRUE に/.test(st), st);
+    assert(/・テーマの自動追加: ON/.test(st), st);
     // 閾値を上げて「残り少ない」状態にする → 追加をおすすめ（OFF のときは手動の案内）
     const setSetting = (key, val) => { const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値'); let hit = false; v.forEach((row, i) => { if (i > 0 && row[kc] === key) { hit = true; sh.getRange(i + 1, vc + 1).setValue(val); } }); if (!hit) { sh.getRange(v.length + 1, 1, 1, v.length ? v[0].length : 5).setValues([['詳細', key, val, '', key].concat(new Array(Math.max(0, (v[0] || []).length - 5)).fill(''))]); } };
+    setSetting('AUTO_APPEND_ENABLED', false);
     L.remote.edit('Config.gs', x => x.replace('UNUSED_THEMES_THRESHOLD: 5,', 'UNUSED_THEMES_THRESHOLD: 100,')); L.remote.publish(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
     assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「メンテナンス → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
     // 自動追加を ON → 「自動で追加します」の表示に変わる
@@ -729,12 +730,12 @@ console.log('== loader');
     assert(L.env.triggers.some(t => t.fn === 'runScheduledPost'), 'normal triggers still created');
     L.run('menuRemoveTriggers()'); assert.strictEqual(nTrig(), 1, 'removing auto-post triggers keeps the edit trigger');
     assert(/✔ 設定を書き換えたときの「現在の状況」自動更新/.test(status()), status());
-    assert(/・テーマの自動追加: OFF/.test(status()));
+    assert(/・テーマの自動追加: ON/.test(status()));
     const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値');
-    v.forEach((row, i) => { if (i > 0 && row[kc] === 'AUTO_APPEND_ENABLED') sh.getRange(i + 1, vc + 1).setValue(true); });
-    assert(/・テーマの自動追加: OFF/.test(status()), 'no refresh yet (editing alone does not run code in the mock)');
-    L.newExecution(); edit('投稿履歴'); assert(/・テーマの自動追加: OFF/.test(status()), 'other sheets are ignored');
-    L.newExecution(); edit('設定'); assert(/・テーマの自動追加: ON/.test(status()), 'editing 設定 refreshes the status sheet');
+    v.forEach((row, i) => { if (i > 0 && row[kc] === 'AUTO_APPEND_ENABLED') sh.getRange(i + 1, vc + 1).setValue(false); });
+    assert(/・テーマの自動追加: ON/.test(status()), 'no refresh yet (editing alone does not run code in the mock)');
+    L.newExecution(); edit('投稿履歴'); assert(/・テーマの自動追加: ON/.test(status()), 'other sheets are ignored');
+    L.newExecution(); edit('設定'); assert(/・テーマの自動追加: OFF/.test(status()), 'editing 設定 refreshes the status sheet');
     // トリガーが無い古い環境では、診断が案内を出す
     L.env.triggers = L.env.triggers.filter(t => t.fn !== 'menuSlot1'); L.newExecution(); L.run('menuSetupTriggers()');
     assert.strictEqual(nTrig(), 1, 'start also creates it when missing');
@@ -919,14 +920,15 @@ console.log('== loader');
     assert.strictEqual(Object.keys(JSON.parse(env.props.SEARCH_COOLDOWN || '{}')).length, 0, 'days=0 turns it off');
   });
 
-  t('アップデート前のバックアップは設定でON/OFF（既定ON・指定が優先）／「更新履歴」は「ログ」の次', () => {
+  t('アップデート前のバックアップは設定でON/OFF（既定OFF・指定が優先）／「更新履歴」は「ログ」の次', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');
-    assert.strictEqual(run("getSetting_('BACKUP_ON_UPDATE')"), true);
+    assert.strictEqual(run("getSetting_('BACKUP_ON_UPDATE')"), false);
     let n = 0; const ss = run('SpreadsheetApp.getActiveSpreadsheet()'); const origCopy = ss.copy; ss.copy = (name) => { n++; return origCopy(name); };
+    run('runMigration({})'); assert.strictEqual(n, 0, 'default OFF: no copy');
+    setSettingIn(env, run, 'BACKUP_ON_UPDATE', true);
     run('runMigration({})'); assert.strictEqual(n, 1, 'ON: copy made');
     setSettingIn(env, run, 'BACKUP_ON_UPDATE', false);
-    run('runMigration({})'); assert.strictEqual(n, 1, 'OFF: no copy');
     run('runMigration({backup:true})'); assert.strictEqual(n, 2, 'explicit true wins');
     setSettingIn(env, run, 'BACKUP_ON_UPDATE', true);
     run('runMigration({backup:false})'); assert.strictEqual(n, 2, 'explicit false wins');
