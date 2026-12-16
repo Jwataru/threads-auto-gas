@@ -356,7 +356,7 @@ console.log('== loader');
     const entries = vm.runInNewContext(fs.readFileSync(path.join(CORE, 'Entry.gs'), 'utf8') + '\nCORE_ENTRIES');
     const menuSrc = fs.readFileSync(path.join(CORE, 'Menu.gs'), 'utf8');
     const handlers = [...menuSrc.matchAll(/addItem\('[^']*', '([^']*)'\)/g)].map(m => m[1]);
-    assert(handlers.length >= 15);
+    assert(handlers.length >= 14);
     const loaderOwned = ['loaderForceRefresh', 'loaderClearCache', 'loaderShowStatus'];
     handlers.forEach(h => assert(loaderFns.has(h), 'Loader.gs lacks a function for menu item: ' + h));
     handlers.filter(h => !loaderOwned.includes(h) && !/^menuSlot\d$/.test(h)).forEach(h => assert(entries.includes(h), 'CORE_ENTRIES lacks menu handler: ' + h));
@@ -711,7 +711,7 @@ console.log('== loader');
     // 閾値を上げて「残り少ない」状態にする → 追加をおすすめ（OFF のときは手動の案内）
     const setSetting = (key, val) => { const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値'); let hit = false; v.forEach((row, i) => { if (i > 0 && row[kc] === key) { hit = true; sh.getRange(i + 1, vc + 1).setValue(val); } }); if (!hit) { sh.getRange(v.length + 1, 1, 1, v.length ? v[0].length : 5).setValues([['詳細', key, val, '', key].concat(new Array(Math.max(0, (v[0] || []).length - 5)).fill(''))]); } };
     L.remote.edit('Config.gs', x => x.replace('UNUSED_THEMES_THRESHOLD: 5,', 'UNUSED_THEMES_THRESHOLD: 100,')); L.remote.publish(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
-    assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「テーマ・例文 → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
+    assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「メンテナンス → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
     // 自動追加を ON → 「自動で追加します」の表示に変わる
     setSetting('AUTO_APPEND_ENABLED', true); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
     assert(/⚠ テーマの追加が必要です（.*）→ 自動追加がオンなので、次の自動投稿のあとにAIが追加します/.test(st) && /・テーマの自動追加: ON/.test(st), st);
@@ -1065,19 +1065,18 @@ console.log('== loader');
     L.run('onOpen()');
     const items = JSON.stringify(L.env.menus[L.env.menus.length - 1]);
     ['menuPreviewEmpathy', 'menuCheckProperties', 'loaderClearCache', 'loaderShowStatus', 'loaderForceRefresh', 'menuUpdateUsage', 'menuPreviewEnding', 'menuFillEndings'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
-    ['menuMigrate', 'menuAppendThemes', 'menuGenerateFresh', 'menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate', 'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow', 'menuSetupTriggers', 'menuRemoveTriggers', 'menuBackup', 'menuRefreshToken'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
+    ['menuMigrate', 'menuAppendThemes', 'menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate', 'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow', 'menuSetupTriggers', 'menuRemoveTriggers', 'menuBackup', 'menuRefreshToken'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
     ['menuDiagnose', 'menuVersion'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
     // 親メニューの構成と順序（指定どおり）
     const top = L.env.menus[L.env.menus.length - 1];
-    assert.deepStrictEqual(top.subs.map(x => x.name.replace(/（.*/, '')), ['初期セットアップ', '単体投稿実行', '自動投稿設定', 'テーマ・例文', 'メンテナンス']);
+    assert.deepStrictEqual(top.subs.map(x => x.name.replace(/（.*/, '')), ['初期セットアップ', '単体投稿実行', '自動投稿設定', 'メンテナンス']);
     assert.deepStrictEqual(top.subs.map(x => x.items.map(i => i[1])), [
       ['menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate'],
       ['menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow'],
       ['menuSetupTriggers', 'menuRemoveTriggers'],
-      ['menuAppendThemes', 'menuGenerateFresh'],
-      ['menuMigrate', 'menuBackup', 'menuRefreshToken'],
+      ['menuAppendThemes', 'menuMigrate', 'menuBackup', 'menuRefreshToken'],
     ]);
-    assert.strictEqual(top.items.length, 15, 'no top-level loose items');
+    assert.strictEqual(top.items.length, 14, 'no top-level loose items');
     // シートの並び: はじめに が先頭、現在の状況が2番目
     assert.deepStrictEqual(L.env.getSheetOrder().slice(0, 2), ['はじめに', '現在の状況']);
     const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');

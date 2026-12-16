@@ -561,6 +561,6 @@ function pickProduct_(provider, history, searchQueries, gate, avoidKeys, overrid
   }
   throw new Error(
     '投稿できる商品が見つかりませんでした（' + provider.label + '。ターゲットに合う商品が無かった、または取得できませんでした。' +
-      '検索テーマが広すぎないか確認し、メニュー「テーマ・例文 → 設定を作り直す」で作り直すか、もう一度実行してください）'
+      '検索テーマが広すぎないか確認し、メニュー「初期セットアップ → ④ 設定生成」で作り直すか、もう一度実行してください）'
   );
 }
