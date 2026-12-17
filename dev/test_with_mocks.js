@@ -159,6 +159,7 @@ for (const order of ['normal', 'reverse']) {
       assert.strictEqual(run('isSchemaCurrent_()'), true);
     });
     t('appendThemes (manual, dry-run safe)', () => { const r = run('appendThemes()'); assert(r && typeof r.appended === 'boolean', JSON.stringify(r)); });
+    t('supportLinks_: version is prefilled into the form URL; nothing when unset', () => { assert.strictEqual(run('supportLinks_().length'), 0); run("INTERNAL.SUPPORT_FORM_URL = 'https://forms.example.com/viewform'; INTERNAL.SUPPORT_FORM_VERSION_ENTRY = 'entry.123'"); const u = run('supportLinks_()[0].url'); assert(/viewform\?usp=pp_url&entry\.123=v/.test(u), u); });
     t('updateThemeUsage / diagnose / guide sheet', () => { run('updateThemeUsage()'); const l = run('diagnoseLines_()'); assert(l.length > 5); assert(l.some(x => /Claudeのモデル: claude-haiku-5-5/.test(x)), 'model shown in status'); run('refreshGuideSheet_()'); assert(env.sheets['はじめに'].api.getLastRow() > 10); });
     t('checkConnections_ all OK', () => { const l = run('checkConnections_()'); assert(l.every(x => x.startsWith('✔')), l.join('\n')); });
     t('secrets never appear in logs', () => { const logs = JSON.stringify(env.sheetValues('ログ')); assert(!/secret-ANTHROPIC|secret-ACCESS/.test(logs)); });
@@ -1092,6 +1093,15 @@ console.log('== loader');
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()');
     L.run('globalThis.menuBackup = undefined');
     L.run('menuDiagnose()'); assert(/Loader\.gs に不足: .*menuBackup/.test(L.env.alerts[L.env.alerts.length - 1].msg));
+  });
+
+  t('support links: guide has a 質問・ご要望 section only when the form URL is set (version prefilled)', () => {
+    const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
+    const text = () => L.env.sheetValues('はじめに').map(r => r[0]).join('\n');
+    L.run('refreshSettings({confirm:false})'); assert(!/質問・ご要望/.test(text()), 'no section when unset');
+    L.remote.edit('Config.gs', x => x.replace("SUPPORT_FORM_URL: ''", "SUPPORT_FORM_URL: 'https://forms.example.com/viewform'").replace("SUPPORT_FORM_VERSION_ENTRY: ''", "SUPPORT_FORM_VERSION_ENTRY: 'entry.123'").replace("SUPPORT_FAQ_URL: ''", "SUPPORT_FAQ_URL: 'https://faq.example.com/'")); L.remote.publish();
+    L.run('loaderForceRefresh()'); L.newExecution(); L.run('refreshSettings({confirm:false})');
+    assert(/■ 質問・ご要望/.test(text()) && /フォームを開く/.test(text()) && /FAQ/.test(text()) && /APIキー・トークン・パスワードは書かない/.test(text()), 'section shown');
   });
 
   t('secrets never leak into loader status or logs', () => {

@@ -504,7 +504,40 @@ function writeGuideSheet_() {
     ['・足りない設定や警告は「' + SHEET.status + '」シートに出ます（投稿や設定の操作のあとに自動で更新されます）'],
     ['・エラーの詳しい内容は「ログ」シートに残ります'],
   ];
-  writeTextSheet_(SHEET.guide, rows);
+  var links = supportLinks_();
+  var linkRows = {};
+  if (links.length) {
+    rows.push(['']);
+    rows.push(['■ 質問・ご要望']);
+    links.forEach(function (l) { rows.push([l.text]); linkRows[rows.length - 1] = l; });
+    rows.push(['・フォームには、APIキー・トークン・パスワードは書かないでください']);
+    rows.push(['・いただいたご要望は、対応したときに「' + SHEET.history + '」シートでお知らせします']);
+  }
+  var sheet = writeTextSheet_(SHEET.guide, rows);
+  Object.keys(linkRows).forEach(function (i) {
+    var cell = sheet.getRange(Number(i) + 1, 1);
+    var l = linkRows[i];
+    try {
+      cell.setNumberFormat('General');
+      cell.setFormula('=HYPERLINK("' + l.url.replace(/"/g, '""') + '","' + l.text.replace(/"/g, '""') + '")');
+      cell.setFontColor('#1155cc');
+    } catch (e) { cell.setValue(l.text + '：' + l.url); }
+  });
+}
+
+// 「はじめに」に出す、質問・ご要望の窓口リンク（URLが未設定なら空）
+function supportLinks_() {
+  var out = [];
+  var form = String(INTERNAL.SUPPORT_FORM_URL || '');
+  if (/^https:\/\//.test(form)) {
+    var entry = String(INTERNAL.SUPPORT_FORM_VERSION_ENTRY || '');
+    var url = form;
+    if (/^entry\.[0-9]+$/.test(entry)) url += (form.indexOf('?') >= 0 ? '&' : '?') + 'usp=pp_url&' + entry + '=' + encodeURIComponent('v' + TOOL_VERSION);
+    out.push({ text: '▶ 質問・不具合・ご要望のフォームを開く', url: url });
+  }
+  var faq = String(INTERNAL.SUPPORT_FAQ_URL || '');
+  if (/^https:\/\//.test(faq)) out.push({ text: '▶ よくある質問（FAQ）を見る', url: faq });
+  return out;
 }
 
 // 「現在の状況」シート: 今の状態（診断）と、次の投稿のオチの出やすさ。操作のあとに自動で書き換わる

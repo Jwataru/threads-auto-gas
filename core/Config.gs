@@ -55,6 +55,11 @@ var INTERNAL = {
   ICHIBA_ENDPOINT: 'https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601',
   TRAVEL_ENDPOINT: 'https://openapi.rakuten.co.jp/engine/api/Travel/KeywordHotelSearch/20260731',
 
+  // 質問・ご要望の窓口（配布者が設定する。空なら「はじめに」シートには出ない）
+  SUPPORT_FORM_URL: '', // Google フォームの回答用URL（…/viewform）
+  SUPPORT_FORM_VERSION_ENTRY: '', // フォームの「バージョン」欄の事前入力ID（例: entry.1234567890。空なら事前入力しない）
+  SUPPORT_FAQ_URL: '', // よくある質問（FAQ）のURL（noteの記事など）
+
   TEXT_WAIT_MS: 2000, // コンテナ作成後の待機
   STATUS_RETRIES: 6, // コンテナ状態の確認回数
   STATUS_INTERVAL_MS: 3000,
