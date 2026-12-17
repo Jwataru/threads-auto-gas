@@ -1,5 +1,0 @@
-# clasp push の対象: 購入者に貼る Loader.gs と appsscript.json だけ。
-# 本体（core/）は GitHub 経由でローダーが取得するので、clasp では送らない。
-**/*
-!Loader.gs
-!appsscript.json
