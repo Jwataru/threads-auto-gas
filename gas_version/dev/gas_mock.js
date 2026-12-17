@@ -16,6 +16,7 @@ function makeSheet(name, ss) {
       getValue: () => { ensure(r, c); return s.grid[r - 1][c - 1]; },
       setValues: (v) => { ensure(r + v.length - 1, c + v[0].length - 1); v.forEach((row, i) => row.forEach((x, j) => { s.grid[r - 1 + i][c - 1 + j] = x; })); return o; },
       setValue: (x) => { ensure(r, c); s.grid[r - 1][c - 1] = x; return o; },
+      clearDataValidations: () => { if (s.checkboxCols) { for (let j = 0; j < nc; j++) delete s.checkboxCols[c - 1 + j]; } return o; },
       setDataValidation: (rule) => { if (rule && rule.checkbox) { ensure(r + nr - 1, c + nc - 1); for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { (s.checkboxCols = s.checkboxCols || {})[c - 1 + j] = true; const v = s.grid[r - 1 + i][c - 1 + j]; if (v === '' || v == null) s.grid[r - 1 + i][c - 1 + j] = false; } } return o; },
       clearContent: () => { ensure(r + nr - 1, c + nc - 1); for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) s.grid[r - 1 + i][c - 1 + j] = (s.checkboxCols && s.checkboxCols[c - 1 + j] && r + i > 1) ? false : ''; return o; },
     };

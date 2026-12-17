@@ -26,7 +26,8 @@ function walk(dir, out = []) {
   }
   return out;
 }
-const rel = (p) => path.relative(ROOT, p);
+// リポジトリの中に gas_version/ フォルダごと置かれていても（入れ子になっていても）、同じ判定になるように先頭の gas_version/ は無視する
+const rel = (p) => path.relative(ROOT, p).replace(/^gas_version[\\/]/, '');
 const files = walk(ROOT);
 
 // 1. 置いてはいけないファイル名

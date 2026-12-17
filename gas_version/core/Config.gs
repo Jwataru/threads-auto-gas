@@ -55,6 +55,11 @@ var INTERNAL = {
   ICHIBA_ENDPOINT: 'https://openapi.rakuten.co.jp/ichibams/api/IchibaItem/Search/20220601',
   TRAVEL_ENDPOINT: 'https://openapi.rakuten.co.jp/engine/api/Travel/KeywordHotelSearch/20260731',
 
+  // 質問・ご要望の窓口（配布者が設定する。空なら「はじめに」シートには出ない）
+  SUPPORT_FORM_URL: 'https://docs.google.com/forms/d/e/1FAIpQLScuurPdu4PcnB1zk6bVqLc_Yx1dfjyKUC68OVtQZXymzqOV5g/viewform', // Google フォームの回答用URL（…/viewform）
+  SUPPORT_FORM_VERSION_ENTRY: 'entry.1936863085', // フォームの「バージョン」欄の事前入力ID（例: entry.1234567890。空なら事前入力しない）
+  SUPPORT_FAQ_URL: '', // よくある質問（FAQ）のURL（noteの記事など）
+
   TEXT_WAIT_MS: 2000, // コンテナ作成後の待機
   STATUS_RETRIES: 6, // コンテナ状態の確認回数
   STATUS_INTERVAL_MS: 3000,
@@ -63,13 +68,15 @@ var INTERNAL = {
   CLAUDE_MAX_TOKENS_EMPATHY: 600,
   CLAUDE_MAX_TOKENS_QUESTION: 600,
   CLAUDE_MAX_TOKENS_RELEVANCE: 300,
-  CLAUDE_MAX_TOKENS_SETTINGS_PERSONA: 3000, // 設定生成（ペルソナ＋例文）
+  CLAUDE_MAX_TOKENS_SETTINGS_PERSONA: 4000, // 設定生成（ペルソナ＋例文）
   CLAUDE_MAX_TOKENS_SETTINGS_THEMES: 3500, // 設定生成（テーマ）
   CLAUDE_MAX_TOKENS_APPEND: 1500,
   SETTINGS_MAX_ATTEMPTS: 3, // 設定生成の最大試行回数（最初の1回＋やり直し2回）
   APPEND_MAX_ATTEMPTS: 2,
-  EXAMPLES_PER_KIND: 2, // （互換用。生成数は「例文」シートのパターン設定の数で決まる）
-  MAX_EXAMPLES_IN_PROMPT: 4, // プロンプトに載せる例文の最大数（種別ごと。手入力の例文が多くてもここまで）
+  UNUSED_THEMES_THRESHOLD: 5, // 自動追加のトリガー: 直近で未使用のテーマがこの件数以下になった種類を追加する（固定）
+  APPEND_BATCH_COUNT: 5, // 1回の追加生成件数（種類ごと・固定）
+  EXAMPLES_PER_KIND: 2, // 設定生成で作る例文の数（種別ごと）。それぞれ違う型にする
+  MAX_EXAMPLES_IN_PROMPT: 5, // プロンプトに載せる例文の最大数（種別ごと。手入力の例文が多くてもここまで）
   PRODUCT_CAPTION_MAX_CHARS: 600,
 
   HISTORY_READ_ROWS: 1000, // 履歴シートは末尾からこの行数だけ読む（シートが肥大化しても遅くならない）
@@ -88,11 +95,20 @@ var INTERNAL = {
 // 「設定」シートに表示する項目（購入者が触る想定のもの）。ここに無い項目はシートに出さず、既定値で動く
 //   （過去に値を変えた行は、動作が変わらないようシートに残す）
 var SETTING_VISIBLE_KEYS = [
-  'PROFILE_TEXT', 'PROFILE_SUPPLEMENT',
-  'POST_ENABLED', 'POST_HOURS', 'DAILY_POST_LIMIT', 'WEIGHT_EMPATHY', 'WEIGHT_QUESTION', 'WEIGHT_PRODUCT',
-  'PRODUCT_SOURCE', 'ENFORCE_CASUAL_TONE', 'CLAIM_OWN_EXPERIENCE', 'AFFILIATE_DISCLOSURE',
-  'TIME_AWARE_POSTING', 'AUTO_APPEND_ENABLED', 'MIN_UNUSED_THEMES_THRESHOLD', 'APPEND_BATCH_COUNT',
-  'ERROR_NOTIFY_EMAIL', 'REFRESH_TOKEN_WEEKLY', 'BACKUP_ON_UPDATE', 'CLAUDE_MODEL',
+  'PROFILE_TEXT',
+  'PROFILE_SUPPLEMENT',
+  'PRODUCT_SOURCE',
+  'POST_HOURS',
+  'WEIGHT_EMPATHY',
+  'WEIGHT_QUESTION',
+  'WEIGHT_PRODUCT',
+  'ENFORCE_CASUAL_TONE',
+  'AFFILIATE_DISCLOSURE',
+  'ERROR_NOTIFY_EMAIL',
+  'CLAUDE_MODEL',
+  'REFRESH_TOKEN_WEEKLY',
+  'AUTO_APPEND_ENABLED',
+  'BACKUP_ON_UPDATE',
 ];
 
 function isSettingVisible_(key) {
@@ -113,21 +129,17 @@ var SETTING_DEFS = [
   },
 
   // ---------------- 基本: 運用 ----------------
-  { key: 'POST_ENABLED', section: 'basic', label: '自動投稿をオンにする', type: 'bool', def: true, desc: 'FALSE にすると、トリガーが動いても投稿しません（一時停止用。テスト投稿はできます）' },
-  { key: 'POST_HOURS', section: 'basic', label: '投稿する時刻', type: 'list', def: '8:00,12:30,18:30', desc: 'カンマ区切り（例: 8:00,12:30,18:30）。変更したらメニュー「自動投稿設定 → 自動投稿開始」を押し直す。Googleの仕様で実際の実行は前後15分ほどずれます' },
-  { key: 'DAILY_POST_LIMIT', section: 'basic', label: '1日の投稿上限（回）', type: 'int', def: 3, min: 1, max: 24, desc: '自動投稿が1日にこの回数に達したら、それ以上は投稿しません（トリガーの重複実行対策）。テスト投稿は数えません' },
+  { key: 'POST_HOURS', section: 'basic', label: '投稿する時刻', type: 'list', def: '8:00,12:30,18:30', desc: 'カンマ区切り（例: 8:00,12:30,18:30）。1日の投稿回数は、ここに書いた時刻の数で決まります。変更したらメニュー「自動投稿設定 → 自動投稿開始」を押し直す（自動投稿の開始・停止もそのメニューで行います）。Googleの仕様で実際の実行は前後15分ほどずれます' },
   { key: 'WEIGHT_EMPATHY', section: 'basic', label: '投稿比率：共感つぶやき', type: 'float', def: 3, min: 0, max: 1000, desc: '共感（リンクなし）の重み。比率は「3:2:1」のように重みの合計に対する割合。0にするとその種類は投稿しません' },
   { key: 'WEIGHT_QUESTION', section: 'basic', label: '投稿比率：問いかけ', type: 'float', def: 2, min: 0, max: 1000, desc: '問いかけ（リンクなし・返信を促す）の重み' },
   { key: 'WEIGHT_PRODUCT', section: 'basic', label: '投稿比率：商品あり', type: 'float', def: 1, min: 0, max: 1000, desc: '商品紹介（親投稿＋アフィリエイトリンクの子投稿）の重み' },
   { key: 'PRODUCT_SOURCE', section: 'basic', label: '商品の取得元', type: 'string', def: 'ichiba', options: ['books', 'ichiba', 'travel'], desc: 'books=楽天ブックス（書籍・雑誌・CD・DVD）／ ichiba=楽天市場（実用品・日用品）／ travel=楽天トラベル（宿泊施設）。変更したら「設定を生成」をやり直す' },
   { key: 'ENFORCE_CASUAL_TONE', section: 'basic', label: '砕けた独り言口調にする', type: 'bool', def: true, desc: 'TRUE=友だちに話すような独り言口調 ／ FALSE=丁寧語などプロフィールの口調に従う' },
-  { key: 'CLAIM_OWN_EXPERIENCE', section: 'basic', label: '体験談（使った・買ってよかった）を書かせる', type: 'bool', def: false, desc: '実際に使っている商品だけを紹介する運用のときだけ TRUE。FALSE の間は「気になってる」「候補にしてる」など検討ベースで書きます' },
   { key: 'AFFILIATE_DISCLOSURE', section: 'basic', label: 'アフィリエイト表記', type: 'string', def: '※アフィリエイトリンクを含みます', desc: '商品投稿の子投稿の末尾に付ける注記' },
-  { key: 'TIME_AWARE_POSTING', section: 'basic', label: '投稿の時間帯に合わせる', type: 'bool', def: true, desc: 'TRUE=朝に寝かしつけ・夜に朝の支度のように、投稿する時間帯に合わない内容を避けます（いまの時間帯をAIに伝える／時間帯が決まっているテーマを合わない時間に選ばない／合わない場面があれば書き直させる）。時間帯は 朝5〜10時・昼11〜15時・夕方16〜18時・夜19〜23時・深夜0〜4時。テーマ側で時間帯を指定したいときは「テーマ管理」の「時間帯」列に入力' },
-  { key: 'AUTO_APPEND_ENABLED', section: 'basic', label: 'テーマを自動で追加する', type: 'bool', def: false, desc: 'TRUE にすると、「現在の状況」に「⚠ テーマ追加生成をおすすめします」が出る状態（直近で使っていないテーマが少ない）になったとき、自動投稿のあとにAIがテーマを自動で追加します（そのたびにClaude APIの料金がかかります）。FALSE（初期値）のときは、メニュー「テーマ・例文 → テーマ追加生成」で手動で追加します' },
+  { key: 'AUTO_APPEND_ENABLED', section: 'basic', label: 'テーマを自動で追加する', type: 'bool', def: true, desc: 'TRUE にすると、「現在の状況」に「⚠ テーマ追加生成をおすすめします」が出る状態（直近で使っていないテーマが少ない）になったとき、自動投稿のあとにAIがテーマを自動で追加します（そのたびにClaude APIの料金がかかります）。FALSE のときは、メニュー「メンテナンス → テーマ追加生成」で手動で追加します' },
   { key: 'ERROR_NOTIFY_EMAIL', section: 'basic', label: 'エラー通知メール宛先', type: 'string', def: '', desc: '自動投稿が失敗したときにメールを送る宛先（空欄=送らない。ログシートには必ず記録されます）' },
   { key: 'REFRESH_TOKEN_WEEKLY', section: 'basic', label: 'Threadsトークンを毎週自動更新する', type: 'bool', def: true, desc: '長期トークンは約60日で切れるため、毎週更新します（トリガーを設定し直すと反映）' },
-  { key: 'BACKUP_ON_UPDATE', section: 'basic', label: 'アップデートの前に、スプレッドシートのコピー（バックアップ）を作る', type: 'bool', def: true, desc: 'TRUE=最新版にアップデートするとき、先にこのスプレッドシートのコピーを自動で作ります（念のための保険。Googleドライブに同名のコピーが増えます）／ FALSE=コピーを作らずにアップデート' },
+  { key: 'BACKUP_ON_UPDATE', section: 'basic', label: 'アップデートの前に、スプレッドシートのコピー（バックアップ）を作る', type: 'bool', def: false, desc: 'TRUE=最新版にアップデートするとき、先にこのスプレッドシートのコピーを自動で作ります（念のための保険。Googleドライブに同名のコピーが増えます）／ FALSE=コピーを作らずにアップデート' },
 
   // ---------------- 詳細: AI ----------------
   { key: 'CLAUDE_MODEL', section: 'advanced', label: 'Claudeのモデル', type: 'string', def: 'claude-haiku-5-5', desc: '軽量なHaiku系を推奨。例: claude-haiku-5-5（旧: claude-haiku-4-5）' },
@@ -142,8 +154,6 @@ var SETTING_DEFS = [
   { key: 'ENDING_TYPES_ENABLED', section: 'advanced', label: '使うオチの型', type: 'list', def: 'relax,rule,growth,warm,next,cute', desc: 'カンマ区切り。relax=割り切り・気楽 / rule=工夫・ルール化 / growth=気づき・成長 / warm=ほっこり / next=次の行動へ / cute=クスッと笑い。使いたくない型は外す' },
   { key: 'ENDING_RECENT_WINDOW', section: 'advanced', label: 'オチの偏りを見る直近件数', type: 'int', def: 6, min: 2, max: 30, desc: '共感・商品あり合わせて直近この件数で多く使った型ほど、次は選ばれにくくなります' },
   { key: 'ENDING_RELAX_WEIGHT', section: 'advanced', label: '割り切り・気楽オチの出やすさ', type: 'float', def: 0.5, min: 0, max: 10, desc: '他の型を1としたときの重み。小さいほど出にくい（0=使わない）。直近2件に出ていたら必ず避けます' },
-  { key: 'MIN_UNUSED_THEMES_THRESHOLD', section: 'advanced', label: '自動追加のトリガー（未使用テーマ数）', type: 'int', def: 5, min: 0, max: 100, desc: '直近で未使用のテーマがこの数以下になったら追加生成の対象' },
-  { key: 'APPEND_BATCH_COUNT', section: 'advanced', label: '1回の追加生成件数（種類ごと）', type: 'int', def: 6, min: 1, max: 20, desc: '追加生成で増やすテーマ数の目安' },
   { key: 'MAX_THEMES_PER_KIND', section: 'advanced', label: 'テーマの保持上限（共感・問いかけ）', type: 'int', def: 50, min: 10, max: 500, desc: '上限に達した種類は自動追加しません（不要な行は無効にするか削除）' },
   { key: 'MAX_SEARCH_QUERIES', section: 'advanced', label: '検索テーマの保持上限', type: 'int', def: 40, min: 10, max: 500, desc: '商品検索テーマの上限' },
   { key: 'EXTRA_BROAD_KEYWORD_WORDS', section: 'advanced', label: '「広すぎる検索語」の追加（ジャンル固有）', type: 'list', def: '', desc: 'カンマ区切り。例: 筋トレ系なら トレーニング,ダイエット。これだけで作った検索語は広すぎるとして弾きます' },

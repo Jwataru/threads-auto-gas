@@ -28,14 +28,9 @@ function onOpen() {
         .addItem('自動投稿停止', 'menuRemoveTriggers')
     )
     .addSubMenu(
-      ui.createMenu('テーマ・例文')
-        .addItem('テーマ追加生成', 'menuAppendThemes')
-        .addItem('設定を作り直す（ペルソナ・例文も再生成）', 'menuGenerateFresh')
-    )
-    .addSubMenu(
       ui.createMenu('メンテナンス')
+        .addItem('テーマ追加生成', 'menuAppendThemes')
         .addItem('最新版にアップデート（ツールの更新＋シートの更新）', 'menuMigrate')
-        .addItem('スプレッドシートのバックアップを作成', 'menuBackup')
         .addItem('Threadsトークンを今すぐ更新', 'menuRefreshToken')
     )
     .addToUi();
@@ -159,18 +154,16 @@ function menuCheckConnections() {
 // ---------------------------------------------------------------------
 function menuGenerate() {
   menuRun_('設定の生成', function () {
-    var r = refreshSettings({});
+    // すでに生成済みのときは、ペルソナ・例文・テーマをすべて作り直す（AIが作った行は入れ替わり、手で足した行は残る）
+    var already = !!trimStr_(readGeneratedKv_()['PROFILE_HASH']);
+    if (already && !confirm_('設定の生成', 'すでに生成済みです。ペルソナ・例文・テーマをすべて作り直します（Claude APIの料金がかかります）。\nAIが作った既存の行は入れ替わり、手入力の行は残ります。\n続けますか？', false)) return;
+    var r = refreshSettings({ fresh: true });
     if (r && r.saved) notify_('設定の生成', '保存しました。「テーマ管理」「例文」「生成設定」シートで内容を確認・編集できます。\n次は「自動投稿設定 → 自動投稿開始」に進んでください（先に「単体投稿実行」で1回投稿して確認することもできます）。');
   });
 }
 
-function menuGenerateFresh() {
-  menuRun_('設定の作り直し', function () {
-    if (!confirm_('設定を作り直す', 'ペルソナ・例文・テーマをすべて作り直します（Claude APIの料金がかかります）。\nAIが作った既存の行は入れ替わり、手入力の行は残ります。\n続けますか？', false)) return;
-    var r = refreshSettings({ fresh: true });
-    if (r && r.saved) notify_('設定の作り直し', '保存しました。');
-  });
-}
+// 旧メニュー「設定を作り直す」の名前（Loader.gs の窓口を残すため）。いまは「④ 設定生成」と同じ
+function menuGenerateFresh() { menuGenerate(); }
 
 
 function menuPost_(title, fn) {
@@ -187,7 +180,7 @@ function menuPostProduct() { menuPost_('実際に投稿：商品あり', testPos
 
 function menuRunNow() {
   menuRun_('抽選で1回投稿', function () {
-    if (!confirm_('抽選で1回投稿', '定期実行と同じ動き（投稿タイプを抽選して実際に投稿・1日の上限に数える）をします。\n実行しますか？', false)) return;
+    if (!confirm_('抽選で1回投稿', '定期実行と同じ動き（投稿タイプを抽選して実際に投稿・今日の実施回数に数える）をします。\n実行しますか？', false)) return;
     toast_('投稿しています…');
     var res = runScheduledPost();
     notify_('抽選で1回投稿', res && res.skipped ? '投稿しませんでした（「ログ」シートに理由があります）' : formatResultMessage_(res));
@@ -283,6 +276,7 @@ function menuMigrate() {
   });
 }
 
+// メニューからは外した（シートを複製すれば足りるため）。Loader.gs の窓口を残すため、関数だけ残してある
 function menuBackup() {
   menuRun_('バックアップ', function () {
     var url = backupSpreadsheet_();
@@ -384,8 +378,8 @@ function diagnoseLines_() {
   }
   if (sheetsOk) {
     lines.push('・Claudeのモデル: ' + getSetting_('CLAUDE_MODEL') + '（「設定」シートで変更すると、次の投稿から反映されます）');
-    lines.push('・自動投稿: ' + (getSetting_('POST_ENABLED') ? 'オン' : 'オフ') + ' / 今日の実施 ' + countAutoPostsToday_() + '回（上限 ' + getSetting_('DAILY_POST_LIMIT') + '回）');
-    lines.push('・投稿の時間帯への合わせ: ' + (timeAwareEnabled_() ? 'ON（いまは「' + currentTimeSlot_() + '」。朝の寝かしつけ・夜の朝支度のような、合わない内容を避けます）' : 'OFF（「設定」シートの「投稿の時間帯に合わせる」で切り替え）'));
+    lines.push('・今日の自動投稿: ' + countAutoPostsToday_() + '回実施（投稿する時刻: ' + getSetting_('POST_HOURS') + '）');
+    lines.push('・投稿の時間帯への合わせ: ' + (timeAwareEnabled_() ? 'ON（いまは「' + currentTimeSlot_() + '」。朝の寝かしつけ・夜の朝支度のような、合わない内容を避けます）' : 'OFF'));
     lines.push('・比率 共感:問いかけ:商品 = ' + getSetting_('WEIGHT_EMPATHY') + ':' + getSetting_('WEIGHT_QUESTION') + ':' + getSetting_('WEIGHT_PRODUCT') + ' / 商品の取得元: ' + getSetting_('PRODUCT_SOURCE') + (productAvailable_() ? '' : '（楽天APIが未設定のため、商品あり投稿は抽選から外れています）'));
   }
   // ローダー（Loader.gs）経由のときの確認: 本体の入口に対応する関数がローダーにあるか／最後の取得エラー
@@ -471,39 +465,36 @@ function writeGuideSheet_() {
     ['■ 日常の使い方'],
     ['・投稿の頻度・時刻・比率・口調などは「設定」シートで変更（時刻を変えたら「自動投稿設定 → 自動投稿開始」を押し直す）'],
     ['・投稿の記録は「投稿履歴」、動作の記録・エラーは「ログ」シート、アップデートで何が変わったかは「更新履歴」シート'],
-    ['・投稿を一時停止したいときは「設定」シートの「自動投稿をオンにする」を外す'],
+    ['・投稿を止めたいときはメニュー「自動投稿設定 → 自動投稿停止」、再開は「自動投稿開始」'],
     ['・履歴の行を無かったことにしたいときは、「ステータス」を「取消」に書き換える（重複防止の対象から外れます）'],
     ['・今の状態（トリガー・今日の投稿回数・次のオチの出やすさ）は「' + SHEET.status + '」シート。投稿や設定の操作のあとに自動で更新されます'],
     [''],
     ['■「テーマ管理」シートの使い方（何を投稿するかの「話題のストック」）'],
     ['・種別「共感」「問いかけ」: 共感つぶやき・問いかけ投稿の話題。投稿のたびに1つ選ばれ、AIがその話題で文章を作ります'],
     ['・種別「商品検索」: 商品あり投稿で、商品（楽天ブックス・楽天市場・楽天トラベルのいずれか）を探すときの検索キーワードです（「キーワード」「ジャンルID」列）'],
-    ['・「有効」のチェックを外したテーマは使われません。自分で行を足してもOK（種別とテーマを書く）。手で足した行は、設定を作り直しても残ります'],
+    ['・「有効」のチェックを外したテーマは使われません。自分で行を足してもOK（種別とテーマを書く）。手で足した行は、④ 設定生成をやり直しても残ります'],
     ['・「使用回数」「最終使用」「直近で使用済み」は自動で更新されます（触らなくてOK）。直近で使ったテーマは、同じ話題が続かないように避けられます'],
-    ['・テーマが足りなくなったら、メニュー「テーマ・例文 → テーマ追加生成」（Claude APIの料金がかかります）'],
+    ['・テーマが足りなくなったら、メニュー「メンテナンス → テーマ追加生成」（Claude APIの料金がかかります）'],
     ['・「時間帯」列（任意）: そのテーマを使う時間帯（朝・昼・夕方・夜・深夜。「朝・昼」のように複数も可）。初期値の「自動判定」は、「寝かしつけ」「朝の支度」など時間帯が決まった言葉を含むテーマだけをその時間帯に使い、言葉が無いテーマはいつでも使います。「指定なし」にすると、いつでも使います'],
     ['・投稿するときは、いまの時間帯（朝5〜10時／昼11〜15時／夕方16〜18時／夜19〜23時／深夜0〜4時）に合う内容になるよう、AIにも伝えます。朝に寝かしつけ、夜に朝の支度のような場面は書き直させます。不要なら「設定」シートの「投稿の時間帯に合わせる」を外してください'],
     [''],
     ['■「例文」シートの使い方（AIに見せる「お手本」）'],
     ['・投稿を作るとき、AIに「この例の温度感・改行のリズム・長さを真似して書いて」と見せるのが例文です。文面そのものや題材はコピーされません'],
     ['・効果: 例文を変えると、口調・長さ・雰囲気が変わります。自分の過去のお気に入り投稿を入れると、自分らしい文章に近づきます'],
-    ['・シートの上半分は「商品」「共感」「問いかけ」の3種類 × 各4枠（色分け）です。種別ごとに、上から4件までがAIに渡されます。入っている例文は全部使われます'],
-    ['　→ 初期生成では、各種別に A・B の2件が入り、C・D は空き枠です。空き枠には、お気に入りの投稿などを自由に入れられます（本文を書けば使われます）'],
+    ['・「商品」「共感」「問いかけ」の3種類を、色分けしてまとめて並べています。種別ごとに、上から5件までがAIに渡されます'],
+    ['　→ 各種別に5行ずつ用意してあります。初期生成では、そのうち上の2行にAIが例文を入れ、残りの3行は空き枠です。空き枠にお気に入りの投稿などを入れると使われます（本文を書けば使われます）'],
     ['　→ 使いたくない例は、本文を消すか行ごと削除してください'],
-    ['・種別ごとに最低1件の例文が必要です（無いと投稿できません）。AIが作った例文は、「設定を作り直す」と入れ替わります（自分で書いた行は残ります）'],
-    ['・列の意味: 「シーン」＝その例がどんな場面かのメモ ／「本文」＝親投稿（つぶやき）の文章 ／「子投稿」＝商品あり投稿でコメント欄に付く、リンクへの一言'],
-    ['・「パターン」＝話の型の目印です。各種別に A〜D の4つまで、自由に決められます'],
-    ['　→ 意味は、例文シートの下の方にある「■ パターンの設定」の表に書きます（種別ごとに A〜D の内容を1行ずつ。空欄のパターンは使われません）'],
-    ['　→ AIは、設定されたパターンの中から1つを選んで書きます。上の4枠の A〜D は、その型の「お手本」を入れる場所です'],
-    ['　→ 初期設定は下のとおりです。自分のアカウントに合わせて書き換えられます（書き換えた内容は、設定を作り直しても保たれます）'],
-    ['　　共感：A＝悩み・あるある → ちょっとした救い ／ B＝前向きな出来事・小さな喜びや気づき'],
-    ['　　問いかけ：A＝「A派？B派？」など一言で答えられる質問 ／ B＝「どうしてますか？」とやり方・工夫を聞く質問'],
-    ['　　商品あり：A＝悩み・課題 → 前向きな着地 ／ B＝前向きな出来事・気づき'],
-    ['・「スタンス」（商品あり投稿のみ）＝商品との関わり方です'],
-    ['　　considering（検討）：「これから探してる」「候補にしてる」「よさそう」と、まだ使っていない言い方'],
-    ['　　experience（体験）：「使ってる」「読んでる」と、使った体験としての言い方'],
-    ['　　→ 親投稿と子投稿は、同じスタンスで揃える決まりです。初期設定は体験談を書かせる設定がオフなので、considering の例文だけが使われます（experience の例は使われません）'],
-    ['　　→ 実際に使っている商品だけを紹介する運用のとき、「設定」シートの「体験談（使った・買ってよかった）を書かせる」をオンにすると、experience の例文も使われます'],
+    ['・種別ごとに最低1件の例文が必要です（無いと投稿できません）。AIが作った例文は、「④ 設定生成」をやり直すと入れ替わります（自分で書いた行は残ります）'],
+    ['・列の意味: 「シーン」＝その例がどんな場面かのメモ ／「本文」＝親投稿（つぶやき）の文章 ／「パターン（特徴）」＝その例の意図・型 ／「子投稿」＝商品あり投稿でコメント欄に付く、リンクへの一言'],
+    ['・「パターン（特徴）」は、AIに「この例はどんな型か」を伝える一言です（例：「悩み → 前向きな着地」「A派？B派？の2択の質問」）'],
+    ['　→ AIは、投稿のテーマに合う型の例文を選んで、その流れに似せて書きます。例ごとに違う型にしておくと、投稿の書き分けができます'],
+    ['　→ ④ 設定生成のとき、AIが各例文のパターン（特徴）も作ります。自分で足した例文は、空欄でも使われます（書くと型として選ばれやすくなります）'],
+    ['・例文は「お手本」です。AIは、お手本の温度感・改行・長さ・書き方を真似して投稿を作ります（内容の正しさまでは保証されないので、投稿は確認してください）'],
+    ['・商品あり投稿では、お手本の書き方がそのまま反映されます'],
+    ['　　検討の書き方：「これから探してる」「候補にしてる」「よさそう」と、まだ使っていない言い方（初期設定はこちらだけ）'],
+    ['　　体験の書き方：「買ってよかった」「使ってる」「読んでる」と、使った体験としての言い方'],
+    ['　　→ 例文に体験の書き方が1つも無い間は、AIは体験談を書かず、「使った・試した」という断定は自動チェックで書き直しになります'],
+    ['　　→ 実際に使っている商品だけを紹介する運用のときは、商品あり投稿の例文に体験の書き方のものを足してください。足すと、体験談も書くようになります（切り替えの設定はありません）'],
     [''],
     ['■ 締め方（オチ）の多様化について'],
     ['・共感・商品あり投稿が、毎回「まあいっか」で終わらないように、オチの型（6種類）を直近の投稿と重ならないよう自動で選んで、AIに指定します'],
@@ -513,7 +504,40 @@ function writeGuideSheet_() {
     ['・足りない設定や警告は「' + SHEET.status + '」シートに出ます（投稿や設定の操作のあとに自動で更新されます）'],
     ['・エラーの詳しい内容は「ログ」シートに残ります'],
   ];
-  writeTextSheet_(SHEET.guide, rows);
+  var links = supportLinks_();
+  var linkRows = {};
+  if (links.length) {
+    rows.push(['']);
+    rows.push(['■ 質問・ご要望']);
+    links.forEach(function (l) { rows.push([l.text]); linkRows[rows.length - 1] = l; });
+    rows.push(['・フォームには、APIキー・トークン・パスワードは書かないでください']);
+    rows.push(['・いただいたご要望は、対応したときに「' + SHEET.history + '」シートでお知らせします']);
+  }
+  var sheet = writeTextSheet_(SHEET.guide, rows);
+  Object.keys(linkRows).forEach(function (i) {
+    var cell = sheet.getRange(Number(i) + 1, 1);
+    var l = linkRows[i];
+    try {
+      cell.setNumberFormat('General');
+      cell.setFormula('=HYPERLINK("' + l.url.replace(/"/g, '""') + '","' + l.text.replace(/"/g, '""') + '")');
+      cell.setFontColor('#1155cc');
+    } catch (e) { cell.setValue(l.text + '：' + l.url); }
+  });
+}
+
+// 「はじめに」に出す、質問・ご要望の窓口リンク（URLが未設定なら空）
+function supportLinks_() {
+  var out = [];
+  var form = String(INTERNAL.SUPPORT_FORM_URL || '');
+  if (/^https:\/\//.test(form)) {
+    var entry = String(INTERNAL.SUPPORT_FORM_VERSION_ENTRY || '');
+    var url = form;
+    if (/^entry\.[0-9]+$/.test(entry)) url += (form.indexOf('?') >= 0 ? '&' : '?') + 'usp=pp_url&' + entry + '=' + encodeURIComponent('v' + TOOL_VERSION);
+    out.push({ text: '▶ 質問・不具合・ご要望のフォームを開く', url: url });
+  }
+  var faq = String(INTERNAL.SUPPORT_FAQ_URL || '');
+  if (/^https:\/\//.test(faq)) out.push({ text: '▶ よくある質問（FAQ）を見る', url: faq });
+  return out;
 }
 
 // 「現在の状況」シート: 今の状態（診断）と、次の投稿のオチの出やすさ。操作のあとに自動で書き換わる
@@ -578,7 +602,7 @@ function updateAdviceLines_() {
 }
 
 // テーマ追加生成が必要かの判定。「自動で追加する」がオンのときに実際に追加される条件（evaluateAppend_ の auto）と同じ基準で判定する
-//   直近 RECENT_THEME_WINDOW 回の投稿で使っていない有効テーマが、閾値（MIN_UNUSED_THEMES_THRESHOLD）以下になった種類が対象
+//   直近 RECENT_THEME_WINDOW 回の投稿で使っていない有効テーマが、閾値（UNUSED_THEMES_THRESHOLD）以下になった種類が対象
 //   戻り値: { headline, details:[行], autoLines:[行], needed:bool }
 function themeAdvice_() {
   var out = { headline: '', details: [], autoLines: [], needed: false };
@@ -597,7 +621,7 @@ function themeAdvice_() {
   var history = loadHistoryRecords_({ lastN: 1000 });
   var ev = evaluateAppend_({ mode: 'auto', lists: lists, totals: totals, history: history, productSourceMismatch: genSource !== getSetting_('PRODUCT_SOURCE') });
   var window = getSetting_('RECENT_THEME_WINDOW');
-  var threshold = getSetting_('MIN_UNUSED_THEMES_THRESHOLD');
+  var threshold = INTERNAL.UNUSED_THEMES_THRESHOLD;
   var targetKeys = {};
   ev.targets.forEach(function (t) { targetKeys[t.key] = true; });
   var skipOf = {};
@@ -619,7 +643,7 @@ function themeAdvice_() {
       ? '⚠ テーマの追加が必要です（' + names.join('・') + 'が残り少なめ）→ 自動追加がオンなので、次の自動投稿のあとにAIが追加します'
       : auto && profileChanged
         ? '⚠ テーマの追加が必要です（' + names.join('・') + 'が残り少なめ）→ プロフィールが変更されているため自動追加は止まっています。「初期セットアップ → ④ 設定生成」をやり直してください'
-        : '⚠ テーマ追加生成をおすすめします（' + names.join('・') + 'が残り少なめ）→「テーマ・例文 → テーマ追加生成」を押してください';
+        : '⚠ テーマ追加生成をおすすめします（' + names.join('・') + 'が残り少なめ）→「メンテナンス → テーマ追加生成」を押してください';
   } else {
     out.headline = '✔ テーマ追加生成は、今は不要です（直近で使っていないテーマが十分あります）';
   }

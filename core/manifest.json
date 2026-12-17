@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "coreVersion": "1.26.0",
+  "coreVersion": "1.26.1",
   "schemaVersion": 2,
   "loaderMin": "1.0.0",
-  "hash": "2c0d383c8c38d8df5be0425ac908b87ab7c11dcb9adb8875366387c8d0175194",
+  "hash": "5a1287121df92d0044347a8eb9f11bb5bb78ef088557ad700e4ba4f5b738ccb8",
   "files": [
     {
       "name": "Version.gs",
-      "bytes": 23662,
-      "sha256": "806349ce9ce48972a310e2b98414b44ca470974bc2ccc8188a3f8298d758e074"
+      "bytes": 23959,
+      "sha256": "2539fc43ea2659accb710f5ae0a9e7986b596b6c99230b415fc6d46ad2f2d811"
     },
     {
       "name": "Entry.gs",
@@ -17,8 +17,8 @@
     },
     {
       "name": "Config.gs",
-      "bytes": 30100,
-      "sha256": "62707fcb3948da35e7ee9cc92d2c0a2bbce64e6856d292a02655321ef22c810c"
+      "bytes": 30215,
+      "sha256": "f1770b30413b34e62fcd1928bc851c5ffb35dd704bfcb413955d446ae3471bfa"
     },
     {
       "name": "Utils.gs",

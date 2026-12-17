@@ -81,11 +81,16 @@ function validateQuestion_(text) {
   return { hard: hard, soft: soft };
 }
 
+// 投稿に使った「型の特徴」（AIが例文のパターン（特徴）から選んで書く短い文）。履歴に記録するだけなので、長さだけそろえる
+function normalizePatternText_(v) {
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+}
+
 function normalizeSingle_(obj) {
   if (!obj || typeof obj.text !== 'string') throw new Error('text が文字列で含まれていません');
   return {
     scene: typeof obj.scene === 'string' ? obj.scene.trim() : '',
-    pattern: ['A', 'B', 'C', 'D'].indexOf(obj.pattern) !== -1 ? obj.pattern : '',
+    pattern: normalizePatternText_(obj.pattern),
     text: unescapeNewlines_(obj.text),
   };
 }
@@ -277,7 +282,7 @@ function normalizeCopy_(obj) {
   return {
     scene: typeof obj.scene === 'string' ? obj.scene.trim() : '',
     stance: obj.stance === 'experience' || obj.stance === 'considering' ? obj.stance : '',
-    pattern: ['A', 'B', 'C', 'D'].indexOf(obj.pattern) !== -1 ? obj.pattern : '',
+    pattern: normalizePatternText_(obj.pattern),
     parentText: unescapeNewlines_(obj.parentText),
     replyText: unescapeNewlines_(obj.replyText),
   };
@@ -288,7 +293,7 @@ function validateCopy_(copy, product, recentOpeners) {
   var P = COPY_PATTERNS;
   var PL = getPostLimits_();
   var RL = getReplyLimits_();
-  var claim = getSetting_('CLAIM_OWN_EXPERIENCE');
+  var claim = claimOwnExperience_();
   var casual = getSetting_('ENFORCE_CASUAL_TONE');
   var banned = getSetting_('BANNED_PHRASES');
   var parentText = copy.parentText;
@@ -313,7 +318,7 @@ function validateCopy_(copy, product, recentOpeners) {
     }
   });
 
-  // 体験談を書かせない設定のとき、「その商品を使った・試した結果」の断定を弾く
+  // 例文に体験の言い回しが無い（検討ベースだけの）とき、「その商品を使った・試した結果」の断定を弾く
   if (!claim) {
     [['parentText', parentText], ['replyText', replyText]].forEach(function (pair) {
       var m = pair[1].match(P.experienceClaim);
@@ -325,7 +330,7 @@ function validateCopy_(copy, product, recentOpeners) {
   if (!stance) {
     hard.push('stance（experience か considering）が指定されていません');
   } else if (stance === 'experience') {
-    if (!claim) hard.push('今回は体験談を書かない設定です。stance は considering にしてください');
+    if (!claim) hard.push('例文が検討ベースなので、stance は considering にしてください');
     var m1 = replyText.match(P.unpurchasedInReply);
     if (m1) hard.push('体験ベースなのに子投稿に未購入の表現「' + m1[0] + '」が混ざっています');
   } else if (stance === 'considering') {
@@ -367,7 +372,7 @@ function generateCopy_(settings, product, recentOpeners, scenes, ending, endingB
   var system = buildProductSystemPrompt_({
     persona: settings.personaSummary,
     examples: settings.productExamples,
-    claimOwnExperience: getSetting_('CLAIM_OWN_EXPERIENCE'),
+    claimOwnExperience: claimOwnExperience_(),
   });
   var issues = [];
   var lastSoft = null;
@@ -406,7 +411,7 @@ function generateCopy_(settings, product, recentOpeners, scenes, ending, endingB
 
 // AIの生成に失敗したときの代用（設定 USE_FALLBACK_ON_AI_ERROR が TRUE のときだけ）。「例文」シートの商品例文をそのまま使う
 function buildFallbackCopy_(settings) {
-  var claim = getSetting_('CLAIM_OWN_EXPERIENCE');
+  var claim = claimOwnExperience_();
   var usable = settings.productExamples.filter(function (e) { return claim || e.stance === 'considering'; });
   if (!usable.length) throw new Error('代用できる商品の例文がありません（「例文」シートを確認してください）');
   var e = pickRandom_(usable);

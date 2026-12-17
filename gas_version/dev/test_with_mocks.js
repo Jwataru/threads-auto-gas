@@ -17,9 +17,9 @@ const fakeByTool = {
     if (props.personaSummary) {
       o.personaSummary = persona();
       const ex = (n) => ({ scene: '朝の支度' + uniq(), pattern: n, text: '今日もバタバタだったけど、ちょっと休めた☺️' + uniq() });
-      o.productExamples = [{ scene: '寝る前の時間', stance: 'considering', pattern: 'A', parentText: '最近ゆっくり読む時間がなくてちょっと焦る…☺️', replyText: 'こういう本から始めたら続けられるかなと気になってる' }, { scene: '休日', stance: 'considering', pattern: 'B', parentText: '休日の朝に少し早起きできた！気分がいい☺️', replyText: 'ゆっくり楽しめる一冊を探してる' }];
-      o.empathyExamples = [ex('A'), ex('B')];
-      o.questionExamples = [{ scene: '夜', pattern: 'A', text: '最近寝る前の時間がなかなか取れないんだよね☺️\nみなさんは何時ごろ寝てますか？' }, { scene: '朝', pattern: 'B', text: '朝のルーティンを見直したいなと思ってる☺️\nみなさんの朝の工夫、教えてほしいです🙏' }];
+      o.productExamples = [0, 1].map(i => ({ scene: '寝る前の時間' + i, stance: 'considering', pattern: '型' + i + '：悩み → 前向きな着地', parentText: '最近ゆっくり読む時間がなくてちょっと焦る…☺️' + i, replyText: 'こういう本から始めたら続けられるかなと気になってる' + i }));
+      o.empathyExamples = [0, 1].map(i => ex('型' + i + '：悩み → 救い'));
+      o.questionExamples = [0, 1].map(i => ({ scene: '夜' + i, pattern: '型' + i + '：2択の質問', text: '最近寝る前の時間がなかなか取れないんだよね☺️' + i + '\nみなさんは何時ごろ寝てますか？' }));
     }
     if (props.searchQueries) {
       o.searchQueries = Array.from({ length: 12 }, (_, i) => ({ label: '検索' + i, keyword: '絵本 ' + ['寝る前', '読み聞かせ', '3歳', '2歳', '動物', '乗り物', '食べ物', '色', '数', '季節', '友だち', 'おやすみ'][i] }));
@@ -74,16 +74,16 @@ function fresh(order) {
 let pass = 0;
 function setSetting(key, value) {
   const { env, run } = CUR;
-  const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 5).getValues();
-  let i = vals.findIndex(r => r[4] === key);
-  if (i < 0) { i = vals.length; sh.getRange(i + 1, 1, 1, 5).setValues([['詳細', key, '', '', key]]); } // シートに出さない項目は、行を足して値を入れる（旧版で変更済みの状態）
-  sh.getRange(i + 1, 3).setValue(value); run('resetSettingsCache_()');
+  const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 4).getValues();
+  let i = vals.findIndex(r => r[3] === key);
+  if (i < 0) { i = vals.length; sh.getRange(i + 1, 1, 1, 4).setValues([[key, '', '', key]]); } // シートに出さない項目は、行を足して値を入れる（旧版で変更済みの状態）
+  sh.getRange(i + 1, 2).setValue(value); run('resetSettingsCache_()');
 }
 function setSettingIn(env, run, key, value) {
-  const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 5).getValues();
-  let i = vals.findIndex(r => r[4] === key);
-  if (i < 0) { i = vals.length; sh.getRange(i + 1, 1, 1, 5).setValues([['詳細', key, '', '', key]]); }
-  sh.getRange(i + 1, 3).setValue(value); run('resetSettingsCache_()');
+  const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 4).getValues();
+  let i = vals.findIndex(r => r[3] === key);
+  if (i < 0) { i = vals.length; sh.getRange(i + 1, 1, 1, 4).setValues([[key, '', '', key]]); }
+  sh.getRange(i + 1, 2).setValue(value); run('resetSettingsCache_()');
 }
 let CUR;
 const t = (name, fn) => { try { fn(); pass++; console.log('  ok  ' + name); } catch (e) { console.log('FAIL  ' + name + '\n' + (e.stack || e).toString().split('\n').slice(0, 6).join('\n')); process.exitCode = 1; } };
@@ -98,11 +98,11 @@ for (const order of ['normal', 'reverse']) {
     ['設定', '生成設定', 'テーマ管理', '例文', '投稿履歴', 'ログ', 'はじめに'].forEach(n => assert(env.sheets[n], 'missing sheet ' + n));
   });
   t('setupSheets idempotent + keeps buyer edits', () => {
-    const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 5).getValues();
-    const row = vals.findIndex(r => r[4] === 'DAILY_POST_LIMIT'); assert(row > 0);
-    sh.getRange(row + 1, 3).setValue(7);
+    const sh = env.sheets['設定'].api; const vals = sh.getRange(1, 1, sh.getLastRow(), 4).getValues();
+    const row = vals.findIndex(r => r[3] === 'WEIGHT_QUESTION'); assert(row > 0);
+    sh.getRange(row + 1, 2).setValue(7);
     run('setupSheets()');
-    assert.strictEqual(Number(run("getSetting_('DAILY_POST_LIMIT')")), 7);
+    assert.strictEqual(Number(run("getSetting_('WEIGHT_QUESTION')")), 7);
   });
   if (order === 'normal') {
     t('refreshSettings generates themes/examples', () => {
@@ -137,23 +137,16 @@ for (const order of ['normal', 'reverse']) {
       const ki = hdr.indexOf('商品キー'); const keys = h.map(r => r[ki]).filter(Boolean);
       assert.strictEqual(new Set(keys).size, keys.length, 'duplicate product keys: ' + keys);
     });
-    t('runScheduledPost respects daily limit (auto only)', () => {
-      setSetting('DAILY_POST_LIMIT', 2);
-      for (let i = 0; i < 6; i++) run('runScheduledPost()');
-      const hdr = env.sheetValues('投稿履歴')[0]; const ri = hdr.indexOf('実行元');
-      const autos = env.sheetValues('投稿履歴').slice(1).filter(r => r[ri] === '自動').length;
-      assert.strictEqual(autos, 2, 'auto posts ' + autos);
-    });
     t('trigger handler event arg is ignored', () => { run('runScheduledPost({triggerUid:"1"})'); });
     t('setupTriggers / removeTriggers', () => { run('setupTriggers()'); assert(env.triggers.length >= 1); run('setupTriggers()'); const n = env.triggers.filter(x => x.fn === 'runScheduledPost').length; assert.strictEqual(n, 3); run('removeTriggers()'); assert(env.triggers.every(x => x.fn === 'menuSlot1'), 'only the status edit trigger remains'); });
     t('migration preserves data and adds missing columns/rows', () => {
       const sh = env.sheets['設定'].api; const n = sh.getLastRow();
       // 1行消して、買い手の値を変えておく
-      const vals = sh.getRange(1, 1, n, 5).getValues(); const idx = vals.findIndex(r => r[4] === 'COOLDOWN_DAYS');
+      const vals = sh.getRange(1, 1, n, 4).getValues(); const idx = vals.findIndex(r => r[3] === 'COOLDOWN_DAYS');
       env.sheets['設定'].grid.splice(idx, 1);
       const rep = run('runMigration({backup:false})');
       assert(rep && rep.report, JSON.stringify(rep));
-      assert.strictEqual(Number(run("getSetting_('DAILY_POST_LIMIT')")), 2, 'buyer value must survive');
+      assert.strictEqual(Number(run("getSetting_('WEIGHT_QUESTION')")), 7, 'buyer value must survive');
       assert.strictEqual(Number(run("getSetting_('COOLDOWN_DAYS')")), 30);
       const before = env.sheetValues('投稿履歴').length; run('runMigration({backup:false})'); assert.strictEqual(env.sheetValues('投稿履歴').length, before);
     });
@@ -166,6 +159,7 @@ for (const order of ['normal', 'reverse']) {
       assert.strictEqual(run('isSchemaCurrent_()'), true);
     });
     t('appendThemes (manual, dry-run safe)', () => { const r = run('appendThemes()'); assert(r && typeof r.appended === 'boolean', JSON.stringify(r)); });
+    t('supportLinks_: version is prefilled into the form URL; nothing when unset', () => { run("INTERNAL.SUPPORT_FORM_URL = ''; INTERNAL.SUPPORT_FAQ_URL = ''"); assert.strictEqual(run('supportLinks_().length'), 0); run("INTERNAL.SUPPORT_FORM_URL = 'https://forms.example.com/viewform'; INTERNAL.SUPPORT_FORM_VERSION_ENTRY = 'entry.123'"); const u = run('supportLinks_()[0].url'); assert(/viewform\?usp=pp_url&entry\.123=v/.test(u), u); });
     t('updateThemeUsage / diagnose / guide sheet', () => { run('updateThemeUsage()'); const l = run('diagnoseLines_()'); assert(l.length > 5); assert(l.some(x => /Claudeのモデル: claude-haiku-5-5/.test(x)), 'model shown in status'); run('refreshGuideSheet_()'); assert(env.sheets['はじめに'].api.getLastRow() > 10); });
     t('checkConnections_ all OK', () => { const l = run('checkConnections_()'); assert(l.every(x => x.startsWith('✔')), l.join('\n')); });
     t('secrets never appear in logs', () => { const logs = JSON.stringify(env.sheetValues('ログ')); assert(!/secret-ANTHROPIC|secret-ACCESS/.test(logs)); });
@@ -363,7 +357,7 @@ console.log('== loader');
     const entries = vm.runInNewContext(fs.readFileSync(path.join(CORE, 'Entry.gs'), 'utf8') + '\nCORE_ENTRIES');
     const menuSrc = fs.readFileSync(path.join(CORE, 'Menu.gs'), 'utf8');
     const handlers = [...menuSrc.matchAll(/addItem\('[^']*', '([^']*)'\)/g)].map(m => m[1]);
-    assert(handlers.length >= 15);
+    assert(handlers.length >= 13);
     const loaderOwned = ['loaderForceRefresh', 'loaderClearCache', 'loaderShowStatus'];
     handlers.forEach(h => assert(loaderFns.has(h), 'Loader.gs lacks a function for menu item: ' + h));
     handlers.filter(h => !loaderOwned.includes(h) && !/^menuSlot\d$/.test(h)).forEach(h => assert(entries.includes(h), 'CORE_ENTRIES lacks menu handler: ' + h));
@@ -530,7 +524,7 @@ console.log('== loader');
     L.remote.edit('Config.gs', x => x.replace("  { key: 'ENDING_ENABLED'", "  { key: 'NEW_FEATURE_FLAG', section: 'advanced', label: '新機能', type: 'bool', def: true, desc: 'テスト用の新しい設定' },\n  { key: 'ENDING_ENABLED'").replace("var SETTING_VISIBLE_KEYS = [", "var SETTING_VISIBLE_KEYS = ['NEW_FEATURE_FLAG', "));
     L.remote.edit('Version.gs', x => x.replace("TOOL_VERSION = '" + TVER + "'", "TOOL_VERSION = '" + TVER_NEXT + "'")); L.remote.publish();
     L.newExecution(); L.run('migrateAll({backup:false})');
-    const keys = L.env.sheetValues('設定').map(r => r[4]);
+    const keys = L.env.sheetValues('設定').map(r => r[3]);
     assert(keys.includes('NEW_FEATURE_FLAG'));
     assert.strictEqual(JSON.stringify(L.env.sheetValues('投稿履歴')), histBefore);
     assert(L.run('showVersion()').join('\n').includes('v' + TVER_NEXT));
@@ -555,13 +549,13 @@ console.log('== loader');
     const rowsInfo = () => JSON.parse(run("JSON.stringify(['テーマ管理','例文'].map(function (n) { var t = n === '例文' ? { rows: readExampleRows_().examples } : readTable_(n); return { n: t.rows.length, first: t.rows.length ? t.rows[0]._row : 0, last: t.rows.length ? t.rows[t.rows.length - 1]._row : 0, blank: t.rows.filter(function (r) { return !String(r['テーマ／ラベル'] || r['本文（親投稿・つぶやき）'] || '').trim(); }).length }; }))"));
     let info = rowsInfo();
     assert.strictEqual(info[0].blank, 0, 'no blank (checkbox-only) rows are treated as theme data');
-    assert.strictEqual(info[1].blank, 6, 'examples: 2 free slots x 3 kinds');
+    assert.strictEqual(info[1].blank, 9, 'examples: 3 free slots x 3 kinds');
     assert.strictEqual(info[0].first, 2, 'themes start at row 2'); assert.strictEqual(info[0].last, 1 + info[0].n, 'themes are contiguous');
     assert.strictEqual(info[1].first, 2); assert.strictEqual(info[1].last, 1 + info[1].n);
     const before = info.map(x => x.n);
     assert(run('refreshSettings({confirm:false, fresh:true})').saved);
     info = rowsInfo();
-    assert.strictEqual(info[0].blank, 0, 'no phantom rows after regeneration'); assert.strictEqual(info[1].blank, 6); assert.strictEqual(info[1].n, 12);
+    assert.strictEqual(info[0].blank, 0, 'no phantom rows after regeneration'); assert.strictEqual(info[1].blank, 9); assert.strictEqual(info[1].n, 15);
     assert.strictEqual(info[0].first, 2); assert.strictEqual(info[0].last, 1 + info[0].n, 'still contiguous after regeneration');
     assert(info[0].n <= before[0] + 5 && info[0].n >= before[0] - 5, 'no phantom rows accumulate: ' + before[0] + ' -> ' + info[0].n);
     assert.strictEqual(run('appendObjects_(SHEET.themes, [{ \'有効\': true, \'種別\': \'共感\', \'テーマ／ラベル\': \'追記テスト\' }]); lastDataRow_(getSheet_(SHEET.themes))'), 2 + info[0].n);
@@ -578,82 +572,102 @@ console.log('== loader');
     assert(!/空行を取り除き/.test(run('runMigration({}).report.join("\\n")')), 'second run is a no-op');
   });
 
-  t('examples sheet: no 有効 column; 3 kinds x 4 slots (A-D) + editable pattern settings below; generation fills A/B; manual rows and edited definitions survive regeneration; legacy sheets are converted without losing data', () => {
+  t('体験談を書いてよいかは、例文の言い回しで自動で決まる（設定・スタンス列は無い）。体験の例文が無い間は「使ってみた」の断定を弾く', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    assert(!env.sheetValues('設定').some(r => r[3] === 'CLAIM_OWN_EXPERIENCE'), 'no setting row');
+    assert(!env.sheetValues('例文')[0].includes('スタンス') && !env.sheetValues('投稿履歴')[0].includes('スタンス'), 'no stance columns');
+    const copy = JSON.stringify({ parentText: '寝る前に使ってみたら楽になった', replyText: '候補にしてるのがこれ👇', stance: 'considering' });
+    const hardOf = () => JSON.parse(run('JSON.stringify(validateCopy_(' + copy + ', { title: "x" }, []).hard)'));
+    assert.strictEqual(run('exampleStance_("気になってる", "候補にしてる👇")'), 'considering');
+    assert.strictEqual(run('exampleStance_("買ってよかった", "ずっと使ってる👇")'), 'experience');
+    assert.strictEqual(run('claimOwnExperience_()'), false, 'no examples -> considering only');
+    assert(hardOf().some(m => /使用体験の断定/.test(m)), 'experience claim is rejected: ' + hardOf());
+    // 検討の例文だけでも false。体験の言い回しの例文を足すと true
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(2, 1, 1, 5).setValues([['商品', 'メモ', '最近ゆっくり読む時間がなくて焦る…', '悩み → 着地', '候補にしてるのがこれ👇']]); })()");
+    assert.strictEqual(run('claimOwnExperience_()'), false);
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(3, 1, 1, 5).setValues([['商品', 'メモ', '寝る前に使ってみたら楽になった', '体験談', 'ずっと使ってる👇']]); })()");
+    assert.strictEqual(run('claimOwnExperience_()'), true, 'an experience-style example enables experience posts');
+    assert(!hardOf().some(m => /使用体験の断定/.test(m)), 'no longer rejected: ' + hardOf());
+  });
+
+  t('旧シートの「スタンス」列・パターンの記号（A〜D）と「パターンの設定」の表は、アップデートで「パターン（特徴）」列に変換される（例文の内容は変わらない）', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    // 旧レイアウト: 種別／シーン／パターン／スタンス／本文／子投稿／追加元 ＋ 下に「■ パターンの設定」の表
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(1, 1, 1, 7).setValues([['種別','シーン','パターン','スタンス','本文（親投稿・つぶやき）','子投稿（商品のみ）','追加元']]); sh.getRange(2, 1, 8, 7).setValues([['商品','S1','A','considering','親1','子1','初期生成'],['商品','S2','B','considering','親2','子2','初期生成'],['共感','S3','A','','共感1','','初期生成'],['共感','S4','C','','共感2','','手動'],['','','','','','',''],['■ パターンの設定（旧）','','','','','',''],['商品','','A','','自分で書いた型の説明','',''],['種別','','パターン','','内容','','']]); })()");
+    const hi = env.sheets['投稿履歴'].grid; const hIdx = hi[0].indexOf('パターン') + 1; hi.forEach((row, i) => row.splice(hIdx, 0, i === 0 ? 'スタンス' : 'x'));
+    const rep = run('runMigration({}).report.join("\\n")');
+    assert(/パターン（特徴）/.test(rep), rep);
+    const v = env.sheetValues('例文');
+    assert.deepStrictEqual(v[0], ['種別', 'シーン', '本文（親投稿・つぶやき）', 'パターン（特徴）', '子投稿（商品のみ）', '追加元']);
+    const rows = v.slice(1).filter(r => r[2]);
+    assert.strictEqual(rows.length, 4, 'only real examples remain (no definition table)');
+    assert.deepStrictEqual(rows[0].slice(0, 3), ['商品', 'S1', '親1']);
+    assert.strictEqual(rows[0][3], '自分で書いた型の説明', 'your own definition is carried over');
+    assert(/前向きな出来事/.test(rows[1][3]), 'default B definition for B: ' + rows[1][3]);
+    assert.strictEqual(rows[3][3], '', 'unknown letter has no feature');
+    assert.strictEqual(rows[0][4], '子1');
+    assert(!v.some(r => String(r[0]).indexOf('■') === 0), 'marker row gone');
+    assert(!env.sheetValues('投稿履歴')[0].includes('スタンス'));
+    // もう一度実行しても変わらない
+    const snap = JSON.stringify(env.sheetValues('例文')); run('runMigration({})'); assert.strictEqual(JSON.stringify(env.sheetValues('例文')), snap);
+  });
+
+  t('examples sheet: no 有効 column / no pattern letters; grouped by kind with 「パターン（特徴）」 per row; generation fills 2 per kind with features; manual rows survive regeneration; legacy sheets (有効 + letters + definition table) are converted', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');
     const BODY = '本文（親投稿・つぶやき）';
-    const slots = () => JSON.parse(run("JSON.stringify(readExampleRows_().examples.map(function (r) { return [r['種別'], r['パターン'], r['追加元'], String(r['" + BODY + "']).slice(0, 8), r._row]; }))"));
+    const FEAT = 'パターン（特徴）';
+    const allRows = () => JSON.parse(run("JSON.stringify(readExampleRows_().examples.map(function (r) { return [r['種別'], r['" + FEAT + "'], r['追加元'], String(r['" + BODY + "']).slice(0, 8), r._row]; }))"));
+    const rowsOf = () => allRows().filter(x => x[3]);
     const hdr = JSON.parse(run("JSON.stringify(getSheet_(SHEET.examples).getRange(1, 1, 1, getSheet_(SHEET.examples).getLastColumn()).getValues()[0])"));
-    assert(!hdr.includes('有効'), 'no 有効 column: ' + hdr.join(','));
-    let s = slots();
-    assert.strictEqual(s.length, 12);
-    assert.deepStrictEqual(s.map(x => x[0]), ['商品', '商品', '商品', '商品', '共感', '共感', '共感', '共感', '問いかけ', '問いかけ', '問いかけ', '問いかけ']);
-    assert.deepStrictEqual(s.map(x => x[1]), ['A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A', 'B', 'C', 'D'], 'slots carry their pattern letters');
-    assert(s.every(x => x[3] === ''), 'empty slots have no body');
-    // 目印は15行目、見出しは16行目、定義は17〜28行目
-    const all = JSON.parse(run("JSON.stringify(readTable_(SHEET.examples).rows.map(function (r) { return [r._row, r['種別'], r['パターン'], r['" + BODY + "']]; }))"));
-    const marker = all.find(x => String(x[1]).startsWith('■'));
-    assert.strictEqual(marker[0], 15, 'marker row');
-    assert.strictEqual(all.find(x => x[0] === 16)[1], '種別');
-    const defRows = all.filter(x => x[0] >= 17);
-    assert.strictEqual(defRows.length, 12); assert.strictEqual(defRows[0][0], 17); assert.strictEqual(defRows[11][0], 28);
-    // 初期定義（ユーザー指定どおり）
-    const defs = JSON.parse(run('JSON.stringify(loadPatternDefs_())'));
-    assert.deepStrictEqual(Object.keys(defs.empathy), ['A', 'B']); assert.deepStrictEqual(Object.keys(defs.question), ['A', 'B']); assert.deepStrictEqual(Object.keys(defs.product), ['A', 'B']);
-    assert(/悩み・あるある → ちょっとした救い/.test(defs.empathy.A) && /前向きな出来事・小さな喜びや気づき/.test(defs.empathy.B));
-    assert(/「A派？B派？」など一言で答えられる質問/.test(defs.question.A) && /「どうしてますか？」とやり方・工夫を聞く質問/.test(defs.question.B));
-    assert(/悩み・課題 → 前向きな着地/.test(defs.product.A) && /前向きな出来事・気づき/.test(defs.product.B));
-    // 定義の行は例文として使われない
-    assert.strictEqual(run('JSON.stringify(loadExamples_())'), '{"product":[],"empathy":[],"question":[]}', 'empty slots and definitions are not examples');
+    assert.deepStrictEqual(hdr, ['種別', 'シーン', BODY, FEAT, '子投稿（商品のみ）', '追加元']);
+    assert.strictEqual(run('JSON.stringify(loadExamples_())'), '{"product":[],"empathy":[],"question":[]}', 'nothing is created before 設定生成');
+    assert.strictEqual(rowsOf().length, 0, 'no example text / definition table at setup');
+    assert.deepStrictEqual(allRows().map(x => x[0]), [].concat(Array(5).fill('商品'), Array(5).fill('共感'), Array(5).fill('問いかけ')), '5 slots per kind from the start');
     assert(run('refreshSettings({confirm:false})').saved);
-    s = slots();
-    assert.strictEqual(s.length, 12);
-    ['商品', '共感', '問いかけ'].forEach((k, gi) => {
-      const g = s.slice(gi * 4, gi * 4 + 4);
-      assert(g.every(x => x[0] === k));
-      assert.deepStrictEqual(g.map(x => x[1]), ['A', 'B', 'C', 'D']);
-      assert(g.slice(0, 2).every(x => x[2] === '初期生成' && x[3]) && g.slice(2).every(x => !x[3]), k + ': A,B generated; C,D free');
-    });
+    let s = rowsOf();
+    assert.deepStrictEqual(s.map(x => x[0]), [].concat(Array(2).fill('商品'), Array(2).fill('共感'), Array(2).fill('問いかけ')));
+    assert.deepStrictEqual(allRows().map(x => x[4]).slice(0, 7), [2, 3, 4, 5, 6, 7, 8], 'AI fills the top 2 of the 5 slots per kind');
+    assert(allRows().slice(2, 5).every(x => !x[3]) && allRows()[5][3], 'slots 3-5 of 商品 are free; 共感 starts at row 7');
+    assert(s.every(x => x[1] && x[2] === '初期生成' && x[3]), 'every generated example has a feature: ' + JSON.stringify(s));
     const ex = JSON.parse(run('JSON.stringify(loadExamples_())'));
     assert.strictEqual(ex.product.length, 2); assert.strictEqual(ex.empathy.length, 2); assert.strictEqual(ex.question.length, 2);
-    // 空き枠（共感C = 8行目）に自分の例文 → 使われる
-    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(8, 5).setValue('自分の共感例文です☺️'); sh.getRange(8, 2).setValue('メモ'); })()");
+    assert(ex.product.every(e => e.pattern) && ex.empathy.every(e => e.pattern));
+    // 自分の例文を行として足す（特徴は空欄でもOK）→ 使われる
+    run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(9, 1, 1, 4).setValues([['共感', 'メモ', '自分の共感例文です☺️', '']]); })()");
     assert.strictEqual(JSON.parse(run('JSON.stringify(loadExamples_())')).empathy.length, 3);
-    // 定義を編集: 共感に C を足し、問いかけ B の文言を変える
-    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 5).setValue('ゆるい雑談・独り言'); if (r['種別'] === '問いかけ' && r['パターン'] === 'B') sh.getRange(r._row, 5).setValue('カスタム問いかけB'); }); })()");
-    const d2 = JSON.parse(run('JSON.stringify(loadPatternDefs_())'));
-    assert.deepStrictEqual(Object.keys(d2.empathy), ['A', 'B', 'C']); assert.strictEqual(d2.question.B, 'カスタム問いかけB');
-    // プロンプトと検証は定義に従う
+    // プロンプト: 例文の「型」から選ばせる。設定生成では、各例に pattern（特徴）を書かせる
     const pl = run("patternPromptLines_('empathy', 'テーマ')");
-    assert(/パターン（A・B・C）/.test(pl) && /パターンC（ゆるい雑談・独り言）/.test(pl), pl);
-    assert(run("buildSettingsSystemPrompt_({ part: 'persona', claimOwnExperience: false, examplesPerKind: 2, postLimits: getPostLimits_(), productSource: 'rakuten' })").includes('パターンA・B・Cを1件ずつ'), 'generation prompt asks for every defined letter');
-    const miss = JSON.parse(run("JSON.stringify(validateExamples_([], [{scene:'s',pattern:'A',text:'あ'},{scene:'s',pattern:'B',text:'い'}], []))"));
-    assert(miss.some(x => /empathyExamples にパターンA・B・Cを1件ずつ/.test(x) && /足りない: C/.test(x)), miss.join('\n'));
-    // Poster/Generator は A〜D を受け付ける
-    assert.strictEqual(run("normalizePersonaPart_({ empathyExamples: [{ scene: 'x', pattern: 'D', text: 't' }] }).empathyExamples[0].pattern"), 'D');
-    // 再生成（C が定義されているので、モックAIの A/B だけでは検証に通らない＝C が必要）→ いったん C 定義を消してから再生成
-    run("(function () { var t = readExampleRows_(); t.defRows.forEach(function (r) { var sh = getSheet_(SHEET.examples); if (r['種別'] === '共感' && r['パターン'] === 'C') sh.getRange(r._row, 5).setValue(''); }); })()");
+    assert(/それぞれ違う「型」/.test(pl) && /pattern の文言をそのまま/.test(pl), pl);
+    const gp = run("buildSettingsSystemPrompt_({ part: 'persona', claimOwnExperience: false, examplesPerKind: 2, postLimits: getPostLimits_(), productSource: 'rakuten' })");
+    assert(/型の特徴/.test(gp) && /型の例/.test(gp), 'generation prompt asks for a feature on each example');
+    // 検証: 設定生成の直後は、特徴が空の例を弾く（既存シートの再利用チェックでは弾かない）
+    const noFeat = JSON.parse(run("JSON.stringify(validateExamples_([], [{scene:'s',pattern:'',text:'あ'},{scene:'s',pattern:'x',text:'い'}], [], false))"));
+    assert(noFeat.some(x => /empathyExamples\[0\]\.pattern/.test(x)), noFeat.join('\n'));
+    const reuse = JSON.parse(run("JSON.stringify(validateExamples_([], [{scene:'s',pattern:'',text:'あ'},{scene:'s',pattern:'',text:'い'}], []))"));
+    assert(!reuse.some(x => /\.pattern/.test(x)), 'no feature requirement when reusing sheet examples');
+    // 再生成: AIの行は入れ替わり、手で足した行は残る
     assert(run('refreshSettings({confirm:false, fresh:true})').saved);
-    s = slots();
-    assert.strictEqual(s.length, 12);
-    const emp = s.slice(4, 8);
-    assert.deepStrictEqual(emp.map(x => x[1]), ['A', 'B', 'C', 'D']);
-    assert(/自分の共感例文/.test(emp[2][3]) && emp[0][3] && emp[1][3] && !emp[3][3], 'manual example kept in its slot; AI rows fill A,B');
-    assert.strictEqual(JSON.parse(run('JSON.stringify(loadPatternDefs_())')).question.B, 'カスタム問いかけB', 'edited definitions survive regeneration');
+    s = rowsOf();
+    assert.strictEqual(s.length, 7);
+    assert(s.some(x => /自分の共感例文/.test(x[3]) && x[0] === '共感'), 'manual example kept');
+    assert.deepStrictEqual(s.map(x => x[0]), [].concat(Array(2).fill('商品'), Array(3).fill('共感'), Array(2).fill('問いかけ')), 'grouped by kind');
     assert(!(env.loggerLines || []).some(l => /色分けに失敗|並べ替えに失敗/.test(l)), 'styling code runs without errors: ' + (env.loggerLines || []).join(' / '));
-    // 旧版: 「有効」列あり・各種別1件だけ・無効の行もある → アップデートで列が消え、枠に並ぶ。無効だった例は有効になり、その件数が報告される
+    // 旧版: 「有効」列＋パターンの記号＋スタンス・各種別1件だけ・無効の行もある → アップデートで列が消え、「パターン（特徴）」に変換される
     const L = fresh('normal'); L.run('setupSheets()');
     L.run("(function () { var sh = getSheet_(SHEET.examples); sh.getRange(2, 1, 40, 9).clearContent(); var h = ['有効','種別','シーン','パターン','スタンス','本文（親投稿・つぶやき）','子投稿（商品のみ）','追加元']; var rows = [[true,'商品','S1','A','considering','親1','子1','初期生成'],[true,'共感','S2','B','','共感本文','','初期生成'],[true,'問いかけ','S3','A','','問い本文','','初期生成'],[false,'共感','S4','','','無効だった共感','','']]; sh.getRange(1, 1, 1, 8).setValues([h]); sh.getRange(2, 1, 4, 8).setValues(rows); })()");
     const rep = L.run('runMigration({}).report.join("\\n")');
     assert(/「有効」列を廃止/.test(rep) && /無効だった例文が1件/.test(rep), rep);
-    assert(!JSON.parse(L.run("JSON.stringify(getSheet_(SHEET.examples).getRange(1, 1, 1, getSheet_(SHEET.examples).getLastColumn()).getValues()[0])")).includes('有効'));
+    assert(/パターン（特徴）/.test(rep), rep);
+    const hdr2 = JSON.parse(L.run("JSON.stringify(getSheet_(SHEET.examples).getRange(1, 1, 1, getSheet_(SHEET.examples).getLastColumn()).getValues()[0])"));
+    assert.deepStrictEqual(hdr2, ['種別', 'シーン', BODY, FEAT, '子投稿（商品のみ）', '追加元']);
     const after = JSON.parse(L.run('JSON.stringify(loadExamples_())'));
     assert.strictEqual(after.product.length, 1); assert.strictEqual(after.empathy.length, 2); assert.strictEqual(after.question.length, 1);
-    const rows2 = JSON.parse(L.run("JSON.stringify(readExampleRows_().examples.map(function (r) { return [r['種別'], r['パターン'], String(r['" + BODY + "']), r._row]; }))"));
-    assert.strictEqual(rows2.length, 12);
-    assert.strictEqual(rows2[0][2], '親1'); assert.strictEqual(rows2[5][2], '共感本文'); assert.strictEqual(rows2[5][1], 'B'); assert.strictEqual(rows2[4][2], '無効だった共感'); assert.strictEqual(rows2[4][1], 'A', 'row without a pattern takes the free slot letter'); assert.strictEqual(rows2[8][2], '問い本文');
+    assert(after.product[0].pattern && after.empathy.filter(e => e.pattern).length === 1, 'letters become feature text');
     const rep2 = L.run('runMigration({}).report.join("\\n")');
-    assert(!/有効」列を廃止|並べました/.test(rep2), 'second run is a no-op: ' + rep2);
+    assert(!/有効」列を廃止|パターン（特徴）/.test(rep2), 'second run is a no-op: ' + rep2);
   });
 
   t('Loader.gs update notice: shown on update when GitHub has a newer Loader.gs (with copy-paste steps); silent when same or unreachable; diagnosis keeps a reminder', () => {
@@ -683,15 +697,16 @@ console.log('== loader');
     assert(st.indexOf('■ おすすめの操作') < st.indexOf('■ 現在の状態'), 'advice comes first');
     // 生成直後は使っていないテーマだらけ → 追加不要。テーマの残りと自動追加の状態（初期はOFF）も出る
     assert(/✔ テーマ追加生成は、今は不要です/.test(st) && /■ テーマの残り/.test(st) && /共感テーマ：直近\d+回で未使用 \d+件 \/ 有効 \d+件/.test(st), st);
-    assert(/・テーマの自動追加: OFF/.test(st) && /「テーマを自動で追加する」を TRUE に/.test(st), st);
+    assert(/・テーマの自動追加: ON/.test(st), st);
     // 閾値を上げて「残り少ない」状態にする → 追加をおすすめ（OFF のときは手動の案内）
     const setSetting = (key, val) => { const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値'); let hit = false; v.forEach((row, i) => { if (i > 0 && row[kc] === key) { hit = true; sh.getRange(i + 1, vc + 1).setValue(val); } }); if (!hit) { sh.getRange(v.length + 1, 1, 1, v.length ? v[0].length : 5).setValues([['詳細', key, val, '', key].concat(new Array(Math.max(0, (v[0] || []).length - 5)).fill(''))]); } };
-    setSetting('MIN_UNUSED_THEMES_THRESHOLD', 100); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
-    assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「テーマ・例文 → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
+    setSetting('AUTO_APPEND_ENABLED', false);
+    L.remote.edit('Config.gs', x => x.replace('UNUSED_THEMES_THRESHOLD: 5,', 'UNUSED_THEMES_THRESHOLD: 100,')); L.remote.publish(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
+    assert(/⚠ テーマ追加生成をおすすめします（共感テーマ・問いかけテーマ・検索テーマが残り少なめ）→「メンテナンス → テーマ追加生成」/.test(st) && /⚠ 共感テーマ：直近\d+回で未使用/.test(st), st);
     // 自動追加を ON → 「自動で追加します」の表示に変わる
     setSetting('AUTO_APPEND_ENABLED', true); L.newExecution(); L.run('menuSetupTriggers()'); st = status();
     assert(/⚠ テーマの追加が必要です（.*）→ 自動追加がオンなので、次の自動投稿のあとにAIが追加します/.test(st) && /・テーマの自動追加: ON/.test(st), st);
-    setSetting('AUTO_APPEND_ENABLED', false); setSetting('MIN_UNUSED_THEMES_THRESHOLD', 5); L.newExecution();
+    setSetting('AUTO_APPEND_ENABLED', false); L.newExecution();
     // 配布元に新しい版がある → 更新を促す
     L.remote.edit('Version.gs', t => t.replace(/TOOL_VERSION = '[0-9.]+'/, "TOOL_VERSION = '9.9.0'")); L.remote.publish();
     L.run("PropertiesService.getScriptProperties().deleteProperty('LATEST_VERSION_SEEN')"); L.run('menuSetupTriggers()'); st = status();
@@ -716,12 +731,12 @@ console.log('== loader');
     assert(L.env.triggers.some(t => t.fn === 'runScheduledPost'), 'normal triggers still created');
     L.run('menuRemoveTriggers()'); assert.strictEqual(nTrig(), 1, 'removing auto-post triggers keeps the edit trigger');
     assert(/✔ 設定を書き換えたときの「現在の状況」自動更新/.test(status()), status());
-    assert(/・テーマの自動追加: OFF/.test(status()));
+    assert(/・テーマの自動追加: ON/.test(status()));
     const sh = L.env.sheets['設定'].api; const v = L.env.sheetValues('設定'); const kc = v[0].indexOf('キー'); const vc = v[0].indexOf('値');
-    v.forEach((row, i) => { if (i > 0 && row[kc] === 'AUTO_APPEND_ENABLED') sh.getRange(i + 1, vc + 1).setValue(true); });
-    assert(/・テーマの自動追加: OFF/.test(status()), 'no refresh yet (editing alone does not run code in the mock)');
-    L.newExecution(); edit('投稿履歴'); assert(/・テーマの自動追加: OFF/.test(status()), 'other sheets are ignored');
-    L.newExecution(); edit('設定'); assert(/・テーマの自動追加: ON/.test(status()), 'editing 設定 refreshes the status sheet');
+    v.forEach((row, i) => { if (i > 0 && row[kc] === 'AUTO_APPEND_ENABLED') sh.getRange(i + 1, vc + 1).setValue(false); });
+    assert(/・テーマの自動追加: ON/.test(status()), 'no refresh yet (editing alone does not run code in the mock)');
+    L.newExecution(); edit('投稿履歴'); assert(/・テーマの自動追加: ON/.test(status()), 'other sheets are ignored');
+    L.newExecution(); edit('設定'); assert(/・テーマの自動追加: OFF/.test(status()), 'editing 設定 refreshes the status sheet');
     // トリガーが無い古い環境では、診断が案内を出す
     L.env.triggers = L.env.triggers.filter(t => t.fn !== 'menuSlot1'); L.newExecution(); L.run('menuSetupTriggers()');
     assert.strictEqual(nTrig(), 1, 'start also creates it when missing');
@@ -809,11 +824,9 @@ console.log('== loader');
     assert(failed, 'morning post mentioning 寝る前 is rejected after retries');
     at(21); { const r = run('testPostQuestion()'); assert(/成功|親のみ/.test(r.status), 'same text is fine at night: ' + JSON.stringify(r)); }
     at(8);
-    // オフにすると、すべて無効
-    const sv = env.sheets['設定'].api; const sv2 = env.sheetValues('設定'); const ri = sv2.findIndex(r => r[4] === 'TIME_AWARE_POSTING'); assert(ri > 0, 'setting exists'); sv.getRange(ri + 1, 3).setValue(false); run('resetSettingsCache_()');
-    assert.strictEqual(run('buildTimeBlock_()'), ''); assert.strictEqual(JSON.parse(run("JSON.stringify(timeMismatchIssues_('寝かしつけ'))")).length, 0);
-    assert.strictEqual(JSON.parse(run("JSON.stringify(filterThemesForNow_(['寝かしつけ']))")).length, 1);
-    assert(/投稿の時間帯への合わせ: OFF/.test(JSON.parse(run('JSON.stringify(diagnoseLines_())')).join('\n')));
+    // 設定項目は廃止（常にオン）
+    assert.strictEqual(run('timeAwareEnabled_()'), true);
+    assert(!env.sheetValues('設定').some(r => r[3] === 'TIME_AWARE_POSTING'), 'no longer on the sheet');
   });
 
   t('初期値は haiku-5-5 / ichiba。「生成設定」から内部用の行が消え、旧シートの値はプロパティに引き継がれる', () => {
@@ -908,14 +921,15 @@ console.log('== loader');
     assert.strictEqual(Object.keys(JSON.parse(env.props.SEARCH_COOLDOWN || '{}')).length, 0, 'days=0 turns it off');
   });
 
-  t('アップデート前のバックアップは設定でON/OFF（既定ON・指定が優先）／「更新履歴」は「ログ」の次', () => {
+  t('アップデート前のバックアップは設定でON/OFF（既定OFF・指定が優先）／「更新履歴」は「ログ」の次', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');
-    assert.strictEqual(run("getSetting_('BACKUP_ON_UPDATE')"), true);
+    assert.strictEqual(run("getSetting_('BACKUP_ON_UPDATE')"), false);
     let n = 0; const ss = run('SpreadsheetApp.getActiveSpreadsheet()'); const origCopy = ss.copy; ss.copy = (name) => { n++; return origCopy(name); };
+    run('runMigration({})'); assert.strictEqual(n, 0, 'default OFF: no copy');
+    setSettingIn(env, run, 'BACKUP_ON_UPDATE', true);
     run('runMigration({})'); assert.strictEqual(n, 1, 'ON: copy made');
     setSettingIn(env, run, 'BACKUP_ON_UPDATE', false);
-    run('runMigration({})'); assert.strictEqual(n, 1, 'OFF: no copy');
     run('runMigration({backup:true})'); assert.strictEqual(n, 2, 'explicit true wins');
     setSettingIn(env, run, 'BACKUP_ON_UPDATE', true);
     run('runMigration({backup:false})'); assert.strictEqual(n, 2, 'explicit false wins');
@@ -927,10 +941,38 @@ console.log('== loader');
     const { env, run } = fresh('normal');
     run('setupSheets()');
     const sh = env.sheets['設定'].api; const n = sh.getLastRow();
-    sh.getRange(n + 1, 1, 2, 5).setValues([['基本', '投稿比率：インサイト祭り', 1, '', 'WEIGHT_INSIGHT'], ['詳細', 'トピックタグ', 'x', '', 'INSIGHT_TOPIC_TAG']]);
+    sh.getRange(n + 1, 1, 2, 4).setValues([['投稿比率：インサイト祭り', 1, '', 'WEIGHT_INSIGHT'], ['トピックタグ', 'x', '', 'INSIGHT_TOPIC_TAG']]);
     run('syncSettingsRows_()');
-    const keys = env.sheetValues('設定').map(r => r[4]);
+    const keys = env.sheetValues('設定').map(r => r[3]);
     assert(!keys.includes('WEIGHT_INSIGHT') && !keys.includes('INSIGHT_TOPIC_TAG'));
+  });
+
+  t('「設定」の「区分」列は新規では作らず、旧シートに残っていればアップデートで消える（値は変わらない）', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    assert(!env.sheetValues('設定')[0].includes('区分'), 'new sheets have no 区分 column');
+    // 旧レイアウト（先頭に区分列）を再現
+    env.sheets['設定'].grid.forEach((row, i) => row.unshift(i === 0 ? '区分' : '基本'));
+    CUR = { env, run }; 
+    const before = env.sheetValues('設定').slice(1).map(r => r.slice(1).join('|'));
+    run('syncSettingsRows_()');
+    const v = env.sheetValues('設定');
+    assert(!v[0].includes('区分'), 'legacy column removed: ' + v[0]);
+    assert.deepStrictEqual(v.slice(1).map(r => r.join('|')), before);
+    run('syncSettingsRows_()'); assert.deepStrictEqual(env.sheetValues('設定').slice(1).map(r => r.join('|')), before, 'idempotent');
+  });
+
+  t('「設定」の項目は指定の順に並ぶ（旧シートで順番がばらばらでも、アップデートで並べ直す。値はそのまま）', () => {
+    const { env, run } = fresh('normal');
+    run('setupSheets()');
+    const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
+    assert.deepStrictEqual(env.sheetValues('設定').slice(1).map(r => r[3]).filter(Boolean), VIS, 'new sheet is in order');
+    setSettingIn(env, run, 'WEIGHT_QUESTION', 9);
+    const g = env.sheets['設定'].grid; const rows = g.slice(1).reverse(); g.splice(1, rows.length, ...rows); // 逆順にする
+    run('syncSettingsRows_()');
+    const after = env.sheetValues('設定').slice(1).filter(r => r[3]);
+    assert.deepStrictEqual(after.map(r => r[3]), VIS, 'reordered');
+    assert.strictEqual(Number(run("getSetting_('WEIGHT_QUESTION')")), 9, 'value kept');
   });
 
   t('楽天トラベル: ホテル検索（formatVersion=2 の形）→ 共通の商品に変換／0件(404)はエラー扱いしない／ORは使わない', () => {
@@ -987,9 +1029,9 @@ console.log('== loader');
   t('設定 sheet shows only buyer-facing items; hidden ones run on defaults; migration removes default-valued rows but keeps customized ones', () => {
     const { env, run } = fresh('normal');
     run('setupSheets()');
-    const keys = () => env.sheetValues('設定').slice(1).map(r => r[4]).filter(Boolean);
+    const keys = () => env.sheetValues('設定').slice(1).map(r => r[3]).filter(Boolean);
     const VIS = JSON.parse(run('JSON.stringify(SETTING_VISIBLE_KEYS)'));
-    assert.strictEqual(VIS.length, 20);
+    assert.strictEqual(VIS.length, 14);
     assert.deepStrictEqual(keys().slice().sort(), VIS.slice().sort(), 'new sheet shows exactly the visible items');
     // 隠れた項目も、既定値で動く
     assert.strictEqual(run("getSetting_('POST_TARGET_MIN')"), 80); assert.strictEqual(run("getSetting_('COOLDOWN_DAYS')"), 30); assert.strictEqual(run("getSetting_('ENDING_ENABLED')"), true);
@@ -997,7 +1039,7 @@ console.log('== loader');
     const sh = env.sheets['設定'].api;
     const defs = JSON.parse(run("JSON.stringify(SETTING_DEFS.filter(function (d) { return !isSettingVisible_(d.key); }).map(function (d) { return [d.key, d.type, d.def]; }))"));
     let r0 = env.sheetValues('設定').length;
-    defs.forEach((d, i) => { const val = d[0] === 'COOLDOWN_DAYS' ? 45 : (d[1] === 'list' ? String(d[2]) : d[2]); sh.getRange(r0 + 1 + i, 1, 1, 5).setValues([['詳細', d[0], val, '', d[0]]]); });
+    defs.forEach((d, i) => { const val = d[0] === 'COOLDOWN_DAYS' ? 45 : (d[1] === 'list' ? String(d[2]) : d[2]); sh.getRange(r0 + 1 + i, 1, 1, 4).setValues([[d[0], val, '', d[0]]]); });
     assert(keys().length > 40, 'legacy sheet has many rows');
     env.props.TV = 'x';
     const rep = run('runMigration({}).report.join("\\n")');
@@ -1007,7 +1049,7 @@ console.log('== loader');
     const rep2 = run('runMigration({}).report.join("\\n")');
     assert(!/シートから外しました/.test(rep2), 'second run is a no-op: ' + rep2);
     // 見える項目の値は触らない
-    assert.strictEqual(run("getSetting_('DAILY_POST_LIMIT')"), 3);
+    assert.strictEqual(run("getSetting_('WEIGHT_QUESTION')"), 2);
   });
 
   t('menu is compact: no preview / loader / usage / fill-endings items; status lives in its own sheet and refreshes automatically; the guide explains themes and examples', () => {
@@ -1015,25 +1057,24 @@ console.log('== loader');
     L.run('onOpen()');
     const items = JSON.stringify(L.env.menus[L.env.menus.length - 1]);
     ['menuPreviewEmpathy', 'menuCheckProperties', 'loaderClearCache', 'loaderShowStatus', 'loaderForceRefresh', 'menuUpdateUsage', 'menuPreviewEnding', 'menuFillEndings'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
-    ['menuMigrate', 'menuAppendThemes', 'menuGenerateFresh', 'menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate', 'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow', 'menuSetupTriggers', 'menuRemoveTriggers', 'menuBackup', 'menuRefreshToken'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
+    ['menuMigrate', 'menuAppendThemes', 'menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate', 'menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow', 'menuSetupTriggers', 'menuRemoveTriggers', 'menuRefreshToken'].forEach(h => assert(items.includes(h), 'kept in menu: ' + h));
     ['menuDiagnose', 'menuVersion'].forEach(h => assert(!items.includes(h), 'removed from menu: ' + h));
     // 親メニューの構成と順序（指定どおり）
     const top = L.env.menus[L.env.menus.length - 1];
-    assert.deepStrictEqual(top.subs.map(x => x.name.replace(/（.*/, '')), ['初期セットアップ', '単体投稿実行', '自動投稿設定', 'テーマ・例文', 'メンテナンス']);
+    assert.deepStrictEqual(top.subs.map(x => x.name.replace(/（.*/, '')), ['初期セットアップ', '単体投稿実行', '自動投稿設定', 'メンテナンス']);
     assert.deepStrictEqual(top.subs.map(x => x.items.map(i => i[1])), [
       ['menuSetup', 'menuSetSecrets', 'menuCheckConnections', 'menuGenerate'],
       ['menuPostEmpathy', 'menuPostQuestion', 'menuPostProduct', 'menuRunNow'],
       ['menuSetupTriggers', 'menuRemoveTriggers'],
-      ['menuAppendThemes', 'menuGenerateFresh'],
-      ['menuMigrate', 'menuBackup', 'menuRefreshToken'],
+      ['menuAppendThemes', 'menuMigrate', 'menuRefreshToken'],
     ]);
-    assert.strictEqual(top.items.length, 15, 'no top-level loose items');
+    assert.strictEqual(top.items.length, 13, 'no top-level loose items');
     // シートの並び: はじめに が先頭、現在の状況が2番目
     assert.deepStrictEqual(L.env.getSheetOrder().slice(0, 2), ['はじめに', '現在の状況']);
     const text = (name) => L.env.sheetValues(name).map(r => r[0]).join('\n');
     // 「はじめに」は説明だけ（状態の行は置かない）
     const guide = text('はじめに');
-    assert(/「例文」シートの使い方/.test(guide) && /パターン/.test(guide) && /スタンス/.test(guide) && /considering/.test(guide) && /上から4件/.test(guide), 'guide explains examples');
+    assert(/「例文」シートの使い方/.test(guide) && /パターン/.test(guide) && /お手本/.test(guide) && /体験の書き方/.test(guide) && /上から5件/.test(guide), 'guide explains examples');
     assert(/「テーマ管理」シートの使い方/.test(guide));
     assert(!/■ 現在の状態/.test(guide) && !/自動投稿のトリガー（/.test(guide), 'status is not in the guide');
     // 「現在の状況」は操作のあとに自動で更新される
@@ -1043,7 +1084,7 @@ console.log('== loader');
     L.run('menuSetupTriggers()');
     assert(/✔ 自動投稿のトリガー（[1-9]/.test(st()), 'after trigger setup');
     L.run('testPostEmpathy()');
-    assert(/今日の実施 [0-9]回/.test(st()), 'status line present after a post');
+    assert(/今日の自動投稿: [0-9]回実施/.test(st()), 'status line present after a post');
     L.run('menuRemoveTriggers()');
     assert(/自動投稿のトリガー（0件）/.test(st()), 'after removal');
   });
@@ -1052,6 +1093,15 @@ console.log('== loader');
     const L = freshLoader(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()');
     L.run('globalThis.menuBackup = undefined');
     L.run('menuDiagnose()'); assert(/Loader\.gs に不足: .*menuBackup/.test(L.env.alerts[L.env.alerts.length - 1].msg));
+  });
+
+  t('support links: guide has a 質問・ご要望 section only when the form URL is set (version prefilled)', () => {
+    const L = freshLoader(); L.remote.edit('Config.gs', x => x.replace(/SUPPORT_FORM_URL: '[^']*'/, "SUPPORT_FORM_URL: ''").replace(/SUPPORT_FORM_VERSION_ENTRY: '[^']*'/, "SUPPORT_FORM_VERSION_ENTRY: ''")); L.remote.publish(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
+    const text = () => L.env.sheetValues('はじめに').map(r => r[0]).join('\n');
+    L.run('refreshSettings({confirm:false})'); assert(!/質問・ご要望/.test(text()), 'no section when unset');
+    L.remote.edit('Config.gs', x => x.replace(/SUPPORT_FORM_URL: '[^']*'/, "SUPPORT_FORM_URL: 'https://forms.example.com/viewform'").replace(/SUPPORT_FORM_VERSION_ENTRY: '[^']*'/, "SUPPORT_FORM_VERSION_ENTRY: 'entry.123'").replace("SUPPORT_FAQ_URL: ''", "SUPPORT_FAQ_URL: 'https://faq.example.com/'")); L.remote.publish();
+    L.run('loaderForceRefresh()'); L.newExecution(); L.run('refreshSettings({confirm:false})');
+    assert(/■ 質問・ご要望/.test(text()) && /フォームを開く/.test(text()) && /FAQ/.test(text()) && /APIキー・トークン・パスワードは書かない/.test(text()), 'section shown');
   });
 
   t('secrets never leak into loader status or logs', () => {
