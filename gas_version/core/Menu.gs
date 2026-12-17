@@ -511,7 +511,7 @@ function writeGuideSheet_() {
     rows.push(['■ 質問・ご要望']);
     links.forEach(function (l) { rows.push([l.text]); linkRows[rows.length - 1] = l; });
     rows.push(['・フォームには、APIキー・トークン・パスワードは書かないでください']);
-    rows.push(['・いただいたご要望は、対応したときに「' + SHEET.history + '」シートでお知らせします']);
+    rows.push(['・いただいたご要望は、対応したときに「' + SHEET.changes + '」シートでお知らせします']);
   }
   var sheet = writeTextSheet_(SHEET.guide, rows);
   Object.keys(linkRows).forEach(function (i) {

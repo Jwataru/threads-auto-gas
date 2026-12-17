@@ -1096,12 +1096,12 @@ console.log('== loader');
   });
 
   t('support links: guide has a 質問・ご要望 section only when the form URL is set (version prefilled)', () => {
-    const L = freshLoader(); L.remote.edit('Config.gs', x => x.replace(/SUPPORT_FORM_URL: '[^']*'/, "SUPPORT_FORM_URL: ''").replace(/SUPPORT_FORM_VERSION_ENTRY: '[^']*'/, "SUPPORT_FORM_VERSION_ENTRY: ''")); L.remote.publish(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
+    const L = freshLoader(); L.remote.edit('Config.gs', x => x.replace(/SUPPORT_FORM_URL: '[^']*'/, "SUPPORT_FORM_URL: ''").replace(/SUPPORT_FORM_VERSION_ENTRY: '[^']*'/, "SUPPORT_FORM_VERSION_ENTRY: ''").replace(/SUPPORT_FAQ_URL: '[^']*'/, "SUPPORT_FAQ_URL: ''")); L.remote.publish(); L.run('loaderForceRefresh()'); L.newExecution(); L.run('setupSheets()'); L.run('refreshSettings({confirm:false})');
     const text = () => L.env.sheetValues('はじめに').map(r => r[0]).join('\n');
     L.run('refreshSettings({confirm:false})'); assert(!/質問・ご要望/.test(text()), 'no section when unset');
-    L.remote.edit('Config.gs', x => x.replace(/SUPPORT_FORM_URL: '[^']*'/, "SUPPORT_FORM_URL: 'https://forms.example.com/viewform'").replace(/SUPPORT_FORM_VERSION_ENTRY: '[^']*'/, "SUPPORT_FORM_VERSION_ENTRY: 'entry.123'").replace("SUPPORT_FAQ_URL: ''", "SUPPORT_FAQ_URL: 'https://faq.example.com/'")); L.remote.publish();
+    L.remote.edit('Config.gs', x => x.replace(/SUPPORT_FORM_URL: '[^']*'/, "SUPPORT_FORM_URL: 'https://forms.example.com/viewform'").replace(/SUPPORT_FORM_VERSION_ENTRY: '[^']*'/, "SUPPORT_FORM_VERSION_ENTRY: 'entry.123'").replace(/SUPPORT_FAQ_URL: '[^']*'/, "SUPPORT_FAQ_URL: 'https://faq.example.com/'")); L.remote.publish();
     L.run('loaderForceRefresh()'); L.newExecution(); L.run('refreshSettings({confirm:false})');
-    assert(/■ 質問・ご要望/.test(text()) && /フォームを開く/.test(text()) && /FAQ/.test(text()) && /APIキー・トークン・パスワードは書かない/.test(text()), 'section shown');
+    assert(/■ 質問・ご要望/.test(text()) && /フォームを開く/.test(text()) && /FAQ/.test(text()) && /APIキー・トークン・パスワードは書かない/.test(text()) && /「更新履歴」シートでお知らせ/.test(text()), 'section shown');
   });
 
   t('secrets never leak into loader status or logs', () => {
